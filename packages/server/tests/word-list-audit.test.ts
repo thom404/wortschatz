@@ -49,6 +49,46 @@ describe("runWordListAudit", () => {
     expect(group(report, "input-anomalies")).toEqual(["apfel", "javascript"]);
   });
 
+  it("matches banned-word candidates exactly, never by prefix", () => {
+    const report = runWordListAudit({
+      words: ["Neger", "Negerant", "Negerkuss", "Schwuchtel", "Schwuchtelhaft", "Schwuchteln"],
+      exclusions: [],
+      upstreamBlacklist: [],
+      profanityCandidates: [
+        "Neger",
+        "german-2\ttrans people\tschwuchteln",
+        "german-2\ttrans people\tschwuchteln",
+      ],
+    });
+    expect(group(report, "profanity-candidates")).toEqual(["neger", "schwuchteln"]);
+    expect(group(report, "profanity-candidates")).not.toContain("negerant");
+    expect(group(report, "profanity-candidates")).not.toContain("negerkuss");
+    expect(group(report, "profanity-candidates")).not.toContain("schwuchtel");
+    expect(report.candidateForms).toBe(2);
+  });
+
+  it("skips blank and commented candidate lines but counts the entries", () => {
+    const report = runWordListAudit({
+      words: ["Haus", "Neger"],
+      exclusions: [],
+      upstreamBlacklist: [],
+      profanityCandidates: ["", "# provenance header", "Neger", "  "],
+    });
+    expect(group(report, "profanity-candidates")).toEqual(["neger"]);
+    expect(report.candidateEntries).toBe(1);
+  });
+
+  it("leaves the group empty when no candidate sources are wired in", () => {
+    const report = runWordListAudit({
+      words: ["Haus", "Neger"],
+      exclusions: [],
+      upstreamBlacklist: [],
+    });
+    expect(group(report, "profanity-candidates")).toEqual([]);
+    expect(report.candidateEntries).toBe(0);
+    expect(report.candidateForms).toBe(0);
+  });
+
   it("is deterministic across runs", () => {
     const input = {
       words: ["Bébé", "Café", "Google", "Haus", "Pkw", "JavaScript"],
