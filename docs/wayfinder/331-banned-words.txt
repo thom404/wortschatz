@@ -1,0 +1,148 @@
+# Reviewed Banned word list (ADR-0033, #331) — first batch.
+#
+# Hand-assembled from LDNOOBW `de` (CC BY 4.0), the Multilingual HateCheck
+# (German) token index (CC BY 4.0) and repository curation. Licence notes:
+# docs/licences/ldnoobw-de.md and docs/licences/hatecheck-de.md. The selection
+# itself stays under the repository MIT licence.
+#
+# Group-directed slurs only, in four groups: Herkunft/Ethnie/Nationalität,
+# Religion/Weltanschauung, sexuelle Orientierung/Geschlechtsidentität,
+# Behinderung/chronische Krankheit. General, sexualized/sexist and everyday
+# vulgar terms are out of scope and stay accepted. This is not the Exclusion
+# list: it blocks content, not linguistic invalidity.
+#
+# One NFC-normalized lowercase exact entry per line, matching the raw list's
+# canonical form. Blank lines and lines starting with "#" are ignored. Every
+# entry must be present in words. Runtime subtraction is exact-form only; no
+# stems, prefixes or substrings.
+
+# Herkunft/Ethnie/Nationalität
+kanake
+kanaken
+kanakin
+kanakinnen
+kongoneger
+kongonegern
+kongonegers
+neger
+negerbrot
+negerbrote
+negerbroten
+negerbrotes
+negerbrots
+negerin
+negerinnen
+negerkinder
+negerkindern
+negerkirche
+negerkuss
+negerkusse
+negerküsse
+negerküssen
+negerkusses
+negerlein
+negermusik
+negern
+negers
+negersängerin
+negerstämme
+negerstämmen
+nickneger
+nicknegern
+nicknegers
+nigger
+niggern
+niggers
+zigeuner
+zigeunere
+zigeunerest
+zigeuneret
+zigeunerin
+zigeunerinnen
+zigeunerleben
+zigeunerlebens
+zigeunern
+zigeunernd
+zigeunernde
+zigeunerndem
+zigeunernden
+zigeunernder
+zigeunerndes
+zigeunerns
+zigeunerpilz
+zigeunerpilze
+zigeunerpilzen
+zigeunerpilzes
+zigeunerrock
+zigeuners
+zigeunersoße
+zigeunersoßen
+zigeunersprache
+zigeunersprachen
+zigeunerst
+zigeunert
+zigeunerte
+zigeunerten
+zigeunertest
+zigeunertet
+
+# Religion/Weltanschauung
+halbjude
+halbjuden
+kulturjude
+kulturjuden
+muselmann
+untermensch
+untermenschen
+volljude
+volljuden
+
+# Sexuelle Orientierung/Geschlechtsidentität
+schwuchtel
+schwuchteln
+transe
+transen
+tunte
+tunten
+tuntenhaft
+tuntenhafte
+tuntenhaftem
+tuntenhaften
+tuntenhafter
+tuntenhaftes
+tuntenhaftigkeit
+tuntenhaftigkeiten
+tuntig
+tuntige
+tuntigem
+tuntigen
+tuntiger
+tuntigere
+tuntigerem
+tuntigeren
+tuntigerer
+tuntigeres
+tuntiges
+tuntigste
+tuntigstem
+tuntigsten
+tuntigster
+tuntigstes
+
+# Behinderung/chronische Krankheit
+missgeburt
+missgeburten
+mongo
+mongoloid
+mongoloide
+mongoloidem
+mongoloiden
+mongoloider
+mongoloides
+mongos
+spasti
+spastis
+vollspast
+vollspaste
+vollspasten
+vollspasts
