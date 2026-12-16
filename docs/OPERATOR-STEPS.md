@@ -108,7 +108,11 @@ with the new chain and entrypoint line.
 ## 5. DNS
 
 No change needed: the wildcard CNAME already covers `wortschatz.phanthom.cc`
-and the apex A record is kept current by ddclient (#9, #11).
+and `www.wortschatz.phanthom.cc` (the apex A record is kept current by
+ddclient, #9, #11). The router rule matches both hosts, so Traefik obtains a
+bundled SAN certificate for both and the `www` host does not fall back to the
+self-signed default certificate (which browsers reject under the
+`includeSubDomains` HSTS header).
 
 ## 6. Verify the deep link live
 

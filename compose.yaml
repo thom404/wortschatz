@@ -16,7 +16,7 @@ services:
       - PORT=3000
     labels:
       - traefik.enable=true
-      - traefik.http.routers.wortschatz-rtr.rule=Host(`wortschatz.${DOMAIN:-phanthom.cc}`)
+      - traefik.http.routers.wortschatz-rtr.rule=Host(`wortschatz.${DOMAIN:-phanthom.cc}`) || Host(`www.wortschatz.${DOMAIN:-phanthom.cc}`)
       - traefik.http.routers.wortschatz-rtr.entrypoints=https
       - traefik.http.routers.wortschatz-rtr.tls=true
       - traefik.http.routers.wortschatz-rtr.tls.certresolver=dns-cloudflare
