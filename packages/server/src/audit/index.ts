@@ -15,6 +15,10 @@
  *    (e.g. Pkw, Dax, Ufo).
  * 4. `input-anomalies` — inner uppercase (e.g. JavaScript) or a raw-list
  *    ordering violation under German collation.
+ * 5. `profanity-candidates` — accepted forms present in the vendored
+ *    banned-word candidate sources (LDNOOBW `de` and the HateCheck token
+ *    index), matched exactly after NFC-lowercase. Seeds the banned-word
+ *    curation; no stems, prefixes or substrings (that shape is #332's call).
  *
  * Output is sorted with one collator and contains no timestamps, so repeated
  * runs can be diffed.
@@ -26,6 +30,7 @@ export const AUDIT_REASONS = [
   "non-german-codepoints",
   "abbreviation-patterns",
   "input-anomalies",
+  "profanity-candidates",
 ] as const;
 
 export type AuditReason = (typeof AUDIT_REASONS)[number];
@@ -40,6 +45,10 @@ export interface WordListAuditReport {
   acceptedWords: number;
   excludedWords: number;
   blacklistEntries: number;
+  /** Raw lines read from the banned-word candidate sources. */
+  candidateEntries: number;
+  /** Distinct normalized forms those lines name. */
+  candidateForms: number;
   groups: AuditGroup[];
 }
 
@@ -50,6 +59,12 @@ export interface WordListAuditInput {
   exclusions: string[];
   /** Raw upstream `enz` blacklist lines. */
   upstreamBlacklist: string[];
+  /**
+   * Raw banned-word candidate lines: a bare entry per line (LDNOOBW `de`) or
+   * `case id <TAB> target group <TAB> form` rows (the HateCheck token index).
+   * Omitted means no candidate sources are wired in.
+   */
+  profanityCandidates?: string[];
 }
 
 const GERMAN_FORM = /^[a-zäöüß]+$/u;
@@ -69,6 +84,25 @@ function normalizedLines(lines: string[]): string[] {
     seen.add(normalizeWord(text));
   }
   return [...seen].sort(compareWords);
+}
+
+/**
+ * Candidate lines → the non-blank, non-comment lines that name a form. A line
+ * is either a bare entry (one per line, as vendored from LDNOOBW) or a
+ * token-index row of `case id <TAB> target group <TAB> form`.
+ */
+function candidateRows(lines: string[]): string[] {
+  return lines.map((line) => line.trim()).filter((text) => text.length > 0 && !text.startsWith("#"));
+}
+
+/** Candidate rows → normalized forms; the form is the last tab-separated field. */
+function candidateForms(rows: string[]): Set<string> {
+  const forms = new Set<string>();
+  for (const row of rows) {
+    const field = row.slice(row.lastIndexOf("\t") + 1).trim();
+    if (field.length > 0) forms.add(normalizeWord(field));
+  }
+  return forms;
 }
 
 export function runWordListAudit(input: WordListAuditInput): WordListAuditReport {
@@ -91,6 +125,8 @@ export function runWordListAudit(input: WordListAuditInput): WordListAuditReport
   const candidates = [...accepted].filter((word) => !exclusions.has(word)).sort(compareWords);
 
   const blacklist = new Set(normalizedLines(input.upstreamBlacklist));
+  const candidateLines = candidateRows(input.profanityCandidates ?? []);
+  const profanity = candidateForms(candidateLines);
   const anomalous = new Set<string>();
   let previous: string | undefined = undefined;
   for (const raw of rawWords) {
@@ -120,6 +156,10 @@ export function runWordListAudit(input: WordListAuditInput): WordListAuditReport
       reason: "input-anomalies",
       words: candidates.filter((word) => anomalous.has(word)),
     },
+    {
+      reason: "profanity-candidates",
+      words: candidates.filter((word) => profanity.has(word)),
+    },
   ];
 
   return {
@@ -127,6 +167,8 @@ export function runWordListAudit(input: WordListAuditInput): WordListAuditReport
     acceptedWords: accepted.size - exclusions.size,
     excludedWords: exclusions.size,
     blacklistEntries: input.upstreamBlacklist.filter((line) => line.trim().length > 0).length,
+    candidateEntries: candidateLines.length,
+    candidateForms: profanity.size,
     groups,
   };
 }
@@ -137,6 +179,7 @@ export function formatWordListAudit(report: WordListAuditReport): string {
     "wortschatz word-list audit",
     `words: ${report.rawWords} raw → ${report.acceptedWords} accepted (${report.excludedWords} excluded)`,
     `upstream blacklist: ${report.blacklistEntries} entries`,
+    `profanity candidates: ${report.candidateEntries} entries → ${report.candidateForms} forms`,
     "review flags only; add adjudicated entries to word-exclusions.txt",
   ];
   for (const group of report.groups) {

@@ -76,9 +76,27 @@ npm run audit-words
 ```
 
 The audit is deterministic and offline. It reads the vendored list, the
-Exclusion list and the vendored upstream `enz` `blacklist`
+Exclusion list, the vendored upstream `enz` `blacklist`
 (`packages/server/data/enz-blacklist`, SHA-256
-`7feaaed9b39473f01de967caf2da7e3f5cf34a2dad49fb6a5d5b6840d51acf68`).
+`7feaaed9b39473f01de967caf2da7e3f5cf34a2dad49fb6a5d5b6840d51acf68`) and the two
+banned-word candidate sources:
+
+- `packages/server/data/ldnoobw-de` — LDNOOBW `de`, verbatim and unsubsetted,
+  66 entries (SHA-256
+  `ebe44d7772897390e27f7bec412fdcdf0efc294e4db157f8487c4cd8d4fabd55`);
+- `packages/server/data/hatecheck-de-slurs` — the Multilingual HateCheck
+  (German) token index, one `case id <TAB> target group <TAB> form` row per
+  attested form, 522 forms in 14,864 rows (SHA-256
+  `f7b78480c18bd4abc631f8d3118436aa4ffeea723dafc576436b969ae0c6ba7b`).
+
+Both candidate files are **audit inputs, never runtime assets**: nothing in
+them reaches the DAWG, the server or the Solo client. They feed the Banned word
+list curation (#331); only that reviewed list is ever subtracted at the
+ingestion seam. Their checksums are asserted at the top of the run, so a
+tampered or stale copy fails loudly. Licence notes:
+[`licences/ldnoobw-de.md`](licences/ldnoobw-de.md) and
+[`licences/hatecheck-de.md`](licences/hatecheck-de.md).
+
 Full-list runs are ad hoc, like `board-sim`, and stay out of the default
 `vitest` run. Re-running produces the same grouped report, so reports can be
 diffed.
@@ -95,6 +113,13 @@ Groups, in report order:
 4. **input-anomalies** — inner uppercase (e.g. `JavaScript`) and raw-list
    ordering violations under German collation, mirroring the remaining
    upstream `verify.sh` invariants.
+5. **profanity-candidates** — accepted forms present in the two candidate
+   sources, matched **exactly** after NFC-lowercase. This is the seed for the
+   Banned word list (#331), not a verdict: it also contains ordinary words the
+   hateful sentences happen to use (`ich`, `hasse`, `menschen`) and neutral
+   entries both sources carry (`bonze`, `nackt`). It matches no stems, prefixes
+   or substrings — stem expansion is [Decide the completeness guard after the
+   stem probe](https://github.com/thom404/wortschatz/issues/332)'s decision.
 
 ## Reviewing a candidate
 
