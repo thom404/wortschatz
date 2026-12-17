@@ -131,3 +131,14 @@ identity, board rotation, drag semantics and every screenshot are unchanged.
 - **Add a per-screen rendering harness.** Rejected: it would create a second
   behavioural seam beside `mount`; the existing mount and visual suites stay
   the proof.
+
+## Amendment (#351, 2026-12-17): one board-input module for drag and keyboard
+
+`game-drag.ts` is the single board-input owner for both pointer/touch drag and
+keyboard selection. Beyond the drag listeners, hit margin, trace painting and
+submit decision it owns tile keydown handling (Enter/Space append, Backspace/
+Escape remove last, arrow focus movement), pointer-click suppression, the
+`Wort einreichen` submission path and same-key Game rebuild focus restoration.
+The screens still only render board markup, wire their own rotation/leave/submit
+controls and ask the module to paint; the Gesture remains drag-only and
+keyboard selection lives in `ViewState`.

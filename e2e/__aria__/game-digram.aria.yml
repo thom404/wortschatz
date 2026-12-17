@@ -1,11 +1,30 @@
 - heading "Runde 1" [level=1]
-- text: /1:\d+ \d+ P/
+- 'timer /Verbleibende Zeit: 1:\d+/'
+- text: /\d+ P/
 - heading "Spielfeld" [level=2]
-- text: Wische über die Felder, um ein Wort zu bilden. sch e i n ch r t a er u g l st o m en
-- button "Spielfeld um 90° drehen"
+- text: Wische über die Felder, um ein Wort zu bilden.
+- group "Spielfeld":
+    - button "sch, 7 Punkte"
+    - button "e, 1 Punkt"
+    - button "i, 1 Punkt"
+    - button "n, 1 Punkt"
+    - button "ch, 6 Punkte"
+    - button "r, 1 Punkt"
+    - button "t, 1 Punkt"
+    - button "a, 1 Punkt"
+    - button "er, 2 Punkte"
+    - button "u, 1 Punkt"
+    - button "g, 2 Punkte"
+    - button "l, 2 Punkte"
+    - button "st, 2 Punkte"
+    - button "o, 2 Punkte"
+    - button "m, 3 Punkte"
+    - button "en, 2 Punkte"
+- button "Wort einreichen"
+- button /Spielfeld um \d+° drehen/
 - heading "Deine Wörter" [level=2]
 - list:
-    - listitem: —
+    - listitem: Noch keine Wörter.
 - heading "Punkte" [level=2]
 - list:
     - listitem: /1 Lena Gastgeber \d+ P/

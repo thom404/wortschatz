@@ -12,16 +12,19 @@ import type { GameStore } from "./store.js";
 import type { ViewState } from "./view-state.js";
 
 /**
- * The drag/trace subsystem (#19, ADR-0030), created once per mount. It owns
- * the app-lifetime pointer and touch listeners, the point→tile hit-test and
- * clear-hit margin, trace painting, the two readings of a trace and the
- * submit decision. Game rendering and pointer handling stay separate: Game
- * only measures the gap, wires its rotation/leave controls and asks this
- * handle to paint after a rebuild or a rotation.
+ * The board-input module (#19, #344, ADR-0030): created once per mount, it
+ * owns both pointer/touch drag and keyboard selection wiring — the
+ * app-lifetime listeners, point→tile hit-test and clear-hit margin, focus
+ * restoration, trace painting, the two readings of a trace and the submit
+ * decision. Game rendering stays separate: Game only measures the gap, wires
+ * its rotation/leave/submit controls and asks this handle to paint after a
+ * rebuild or a rotation.
  *
- * The rules live in the pure `gesture` module (#120); this wiring turns each
- * event into a normalized `GestureSample`, feeds it to the reducer and paints
- * or submits what the reducer decides.
+ * The drag/trace rules live in the pure `gesture` module (#120) and the
+ * keyboard adjacency rules in `board-trace`; this wiring turns each event
+ * into normalized input, feeds it to the rules and paints or submits what
+ * the rules decide. The Gesture stays drag-only; keyboard selection lives in
+ * `ViewState` beside it.
  *
  * One gesture, both streams (this supersedes the #19 "pointer events carry
  * touch; touch handlers no-op once a pointer drag is live" decision): a
@@ -31,9 +34,9 @@ import type { ViewState } from "./view-state.js";
  * streams hits the same tile, and a second real release finds no live
  * gesture, so each gesture submits exactly once. A `pointercancel` for a
  * touch pointer does not end a gesture the touch stream still carries; a
- * mouse/pen cancel, or a `touchcancel`, does end it. Scroll/zoom under the
- * finger stays prevented: `touch-action: none` on the board, plus
- * `preventDefault` while a touch sample is claimed.
+ * mouse/pen cancel, or a `touchcancel`, does end it. Pinch zoom stays allowed
+ * (`touch-action: pinch-zoom` on the board), with `preventDefault` while a
+ * claimed one-finger touch sample is live.
  */
 
 /** The one sentence the drag surface shows between words. */
@@ -41,10 +44,13 @@ export const TRACE_HINT = "Wische über die Felder, um ein Wort zu bilden.";
 
 /** The shell-facing handle Game uses; the listeners themselves stay
  *  app-lifetime. `setHitMargin` takes the gap Game measured after a render,
- *  `paint` rehydrates the trace onto fresh DOM and `stop` unbinds everything. */
+ *  `paint` rehydrates the trace onto fresh DOM and restores focus across a
+ *  same-key rebuild, `submitKeyboard` submits the keyboard trace and `stop`
+ *  unbinds everything. */
 export interface GameDrag {
   setHitMargin(px: number): void;
   paint(): void;
+  submitKeyboard(): void;
   stop(): void;
 }
 
@@ -61,6 +67,12 @@ export interface GameDragOptions {
 export function createGameDrag(opts: GameDragOptions): GameDrag {
   const { root, store, view } = opts;
   let clearHitMargin = 0;
+  let paintedBoard: HTMLElement | null = null;
+  let focusedTile: { key: string; cell: number } | null = null;
+
+  /** The identity of the current Game screen: same round key across a
+   *  rebuild, different for another round or room. */
+  const screenKey = () => `${store.code}:game:${store.roundNumber}`;
 
   /**
    * One browser event as a normalized sample: the wiring resolves the point
@@ -90,9 +102,14 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
 
   /** Feeds one sample to the rules and paints/submits what they decide.
    *  Returns whether the sample was claimed, so a touch handler can stop
-   *  the page from scrolling or zooming under the finger. */
+   *  the page from scrolling or zooming under the finger. A fresh drag
+   *  clears any keyboard selection so two traces never coexist. */
   const feed = (sample: GestureSample): boolean => {
+    const started = view.gesture === null && sample.phase === "down";
     const outcome = applyGestureSample(view.gesture, sample);
+    if (started && outcome.state !== null && view.keyboardTrace.length > 0) {
+      view.clearKeyboardTrace();
+    }
     view.gesture = outcome.state;
     if (outcome.submit) submitTrace(outcome.submit);
     else if (outcome.traceChanged) paint();
@@ -141,6 +158,83 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
     feed(sampleFor("cancel", "touch", id, t?.clientX ?? 0, t?.clientY ?? 0, t?.target ?? null));
   };
 
+  /** Resolves an event target to a rendered board tile and its cell index. */
+  const tileFromEvent = (target: EventTarget | null): { el: HTMLElement; index: number } | null => {
+    if (!(target instanceof Element)) return null;
+    const el = target.closest<HTMLElement>("#board .tile");
+    if (!el || !root.contains(el)) return null;
+    const parent = el.parentElement;
+    if (!parent) return null;
+    const index = Array.prototype.indexOf.call(parent.children, el);
+    if (index < 0) return null;
+    return { el, index };
+  };
+
+  /** Keyboard operation on the focused tile: Enter/Space append, Backspace
+   *  or Escape removes the last tile, arrows move focus without replacing
+   *  Tab. Keyboard activation is handled on keydown rather than click, so a
+   *  pointer click on a tile can never trigger the keyboard append path. */
+  const onKeyDown = (ev: KeyboardEvent) => {
+    if (!mayBegin()) return;
+    const target = ev.target;
+    if (
+      target instanceof HTMLElement &&
+      (target.isContentEditable || target.closest("input, select, textarea"))
+    ) {
+      return;
+    }
+    const tile = tileFromEvent(target);
+    if (tile) {
+      const arrow =
+        ev.key === "ArrowLeft" || ev.key === "ArrowRight" || ev.key === "ArrowUp" || ev.key === "ArrowDown"
+          ? ev.key
+          : null;
+      if (arrow) {
+        ev.preventDefault();
+        if (view.gesture) return;
+        const row = Math.floor(tile.index / 4);
+        const col = tile.index % 4;
+        const nextRow =
+          arrow === "ArrowUp" ? Math.max(0, row - 1) : arrow === "ArrowDown" ? Math.min(3, row + 1) : row;
+        const nextCol =
+          arrow === "ArrowLeft" ? Math.max(0, col - 1) : arrow === "ArrowRight" ? Math.min(3, col + 1) : col;
+        const nextIndex = nextRow * 4 + nextCol;
+        if (nextIndex !== tile.index) {
+          const next = tile.el.parentElement?.children[nextIndex];
+          if (next instanceof HTMLElement) next.focus();
+        }
+        return;
+      }
+      if (ev.key === "Enter" || ev.key === " " || ev.key === "Spacebar") {
+        ev.preventDefault();
+        if (view.gesture) return;
+        if (view.appendKeyboardTile(tile.index)) paint();
+        return;
+      }
+    }
+    if (ev.key === "Backspace" || ev.key === "Escape") {
+      if (view.gesture || view.keyboardTrace.length === 0) return;
+      ev.preventDefault();
+      if (view.removeLastKeyboardTile()) paint();
+    }
+  };
+
+  /** Records the focused tile so a same-key Game rebuild can return focus to
+   *  the same cell; moving focus to another control clears the memory. */
+  const onFocusIn = (ev: FocusEvent) => {
+    const tile = tileFromEvent(ev.target);
+    if (tile && tile.el instanceof HTMLButtonElement) {
+      focusedTile = { key: screenKey(), cell: tile.index };
+    } else {
+      focusedTile = null;
+    }
+  };
+  const onFocusOut = (ev: FocusEvent) => {
+    const tile = tileFromEvent(ev.target);
+    if (!tile) return;
+    if (ev.relatedTarget instanceof Element) focusedTile = null;
+  };
+
   root.addEventListener("pointerdown", onPointerDown);
   document.addEventListener("pointermove", onPointerMove);
   document.addEventListener("pointerup", onPointerUp);
@@ -149,6 +243,9 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
   document.addEventListener("touchmove", onTouchMove, { passive: false });
   document.addEventListener("touchend", onTouchEnd);
   document.addEventListener("touchcancel", onTouchCancel);
+  root.addEventListener("keydown", onKeyDown);
+  root.addEventListener("focusin", onFocusIn);
+  root.addEventListener("focusout", onFocusOut);
 
   /**
    * How far (px) inside every edge of a tile a movement sample must land to
@@ -174,7 +271,7 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
   /** Ends the trace: painting restores the idle hint and, on a real release
    *  during play, the traced string crosses the boundary as `submit-word`. A
    *  choice tile on the path also carries its second reading, so the server
-   *  can accept either valid word (ADR-0027). The gesture state is already
+   *  can accept either valid word (ADR-0027). The trace state is already
    *  cleared, so the paint goes idle. */
   function submitTrace(trace: number[]): void {
     paint();
@@ -184,6 +281,16 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
       // the old verdict leaves at once (the shell's submit callback clears it).
       opts.submit(word, alternate);
     }
+  }
+
+  /** Submits the current keyboard trace through the same readings and
+   *  either/or handling as drag, then clears the selection. */
+  function submitKeyboard(): void {
+    if (!mayBegin()) return;
+    const trace = [...view.keyboardTrace];
+    if (trace.length === 0) return;
+    view.clearKeyboardTrace();
+    submitTrace(trace);
   }
 
   /** The string the trace shows and the optional second reading a choice
@@ -233,26 +340,50 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
     return Array.prototype.indexOf.call(parent.children, el);
   }
 
-  /** Paints the trace onto the live DOM: `.sel` on selected tiles, the
-   *  would-be word (or the idle hint) in the trace line. */
+  /** Restores focus to the same tile after a same-key Game rebuild; a
+   *  different screen/round or a focus moved elsewhere gets normal browser
+   *  focus behaviour. */
+  function restoreFocus(board: HTMLElement): void {
+    if (!focusedTile) return;
+    if (store.phase !== "playing" || focusedTile.key !== screenKey()) {
+      focusedTile = null;
+      return;
+    }
+    const active = document.activeElement;
+    const detached =
+      active === null || active === document.body || active === document.documentElement || active === root;
+    if (!detached) return;
+    const tile = board.children[focusedTile.cell];
+    if (tile instanceof HTMLButtonElement) tile.focus();
+  }
+
+  /** Paints the active trace onto the live DOM: `.sel` and `aria-pressed`
+   *  on selected tiles, the would-be word (or the idle hint) in the trace
+   *  line. A drag's live trace takes precedence over keyboard selection. */
   function paint(): void {
-    const trace = view.gesture?.trace ?? [];
-    const board = root.querySelector("#board");
+    const trace = view.gesture?.trace ?? view.keyboardTrace;
+    const board = root.querySelector<HTMLElement>("#board");
     if (board) {
-      for (const el of board.children) el.classList.remove("sel");
-      for (const idx of trace) {
-        const el = board.children[idx];
-        if (el) el.classList.add("sel");
+      for (let i = 0; i < board.children.length; i += 1) {
+        const el = board.children[i]!;
+        const selected = trace.includes(i);
+        el.classList.toggle("sel", selected);
+        if (el instanceof HTMLButtonElement) el.setAttribute("aria-pressed", String(selected));
       }
     }
     const el = root.querySelector<HTMLElement>("#trace");
-    if (!el) return;
-    if (trace.length > 0) {
-      el.classList.remove("hint");
-      el.textContent = displayWord(traceWord(trace));
-    } else {
-      el.classList.add("hint");
-      el.textContent = TRACE_HINT;
+    if (el) {
+      if (trace.length > 0) {
+        el.classList.remove("hint");
+        el.textContent = displayWord(traceWord(trace));
+      } else {
+        el.classList.add("hint");
+        el.textContent = TRACE_HINT;
+      }
+    }
+    if (board && board !== paintedBoard) {
+      paintedBoard = board;
+      restoreFocus(board);
     }
   }
 
@@ -261,6 +392,7 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
       clearHitMargin = px;
     },
     paint,
+    submitKeyboard,
     stop() {
       root.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("pointermove", onPointerMove);
@@ -270,6 +402,9 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
       document.removeEventListener("touchmove", onTouchMove);
       document.removeEventListener("touchend", onTouchEnd);
       document.removeEventListener("touchcancel", onTouchCancel);
+      root.removeEventListener("keydown", onKeyDown);
+      root.removeEventListener("focusin", onFocusIn);
+      root.removeEventListener("focusout", onFocusOut);
     },
   };
 }

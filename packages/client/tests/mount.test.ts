@@ -1779,7 +1779,7 @@ describe("mountable app", () => {
     expect(app!.root.querySelectorAll("#found li")).toHaveLength(1);
     // A fresh round resets the private list; the chip of the old round is gone.
     app!.conn().feed(roundStarted(BOARD, 2));
-    expect(app!.root.querySelector("#found li.none")!.textContent).toBe("—");
+    expect(app!.root.querySelector("#found li.none")!.textContent).toBe(COPY.game.noWords);
   });
 
   it("the ring timer shows remaining, round score and the shared low-time look", async () => {

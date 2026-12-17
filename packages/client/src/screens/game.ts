@@ -34,6 +34,19 @@ function fmt(ms: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+/** The countdown's accessible label (#348); updates with the digits. */
+function countdownLabel(digits: string): string {
+  return `Verbleibende Zeit: ${digits}`;
+}
+
+/** The round score's accessible text (#348); the visible `P` stays. */
+function roundScoreLabel(score: number): string {
+  return `Punkte in dieser Runde: ${score} Punkte`;
+}
+
+/** The visible keyboard submission control (#344). */
+const SUBMIT_LABEL = "Wort einreichen";
+
 /** At ≤ 20 s remaining, the countdown takes the low-time look (ADR-0002):
  *  one shared class for digits and ring, coloured through `--ping`. */
 const LOW_TIME_MS = 20_000;
@@ -44,10 +57,12 @@ const LOW_TIME_MS = 20_000;
  *  `low` class styling both digits and ring through the `--ping` token. */
 function timerHtml(ctx: ScreenContext): string {
   const state = timerState(ctx.store);
+  const digits = fmt(remainingOf(ctx.store));
+  const score = ctx.store.selfRoundScore;
   return `
     <div id="timer" class="timer area-timer${state.low ? " low" : ""}">
-      <span id="countdown" class="timer-digits">${fmt(remainingOf(ctx.store))}</span>
-      <span id="round-score" class="timer-score">${ctx.store.selfRoundScore} P</span>
+      <span id="countdown" class="timer-digits" role="timer" aria-label="${countdownLabel(digits)}">${digits}</span>
+      <span id="round-score" class="timer-score" aria-label="${roundScoreLabel(score)}">${score} P</span>
     </div>`;
 }
 
@@ -68,7 +83,9 @@ function updateTimer(ctx: ScreenContext): void {
   const el = ctx.root.querySelector<HTMLElement>("#countdown");
   if (!el) return;
   const remaining = remainingOf(ctx.store);
-  el.textContent = fmt(remaining);
+  const digits = fmt(remaining);
+  el.textContent = digits;
+  el.setAttribute("aria-label", countdownLabel(digits));
   const timer = ctx.root.querySelector<HTMLElement>("#timer");
   if (timer) {
     const { fraction, low } = timerState(ctx.store);
@@ -76,7 +93,10 @@ function updateTimer(ctx: ScreenContext): void {
     timer.classList.toggle("low", low);
   }
   const score = ctx.root.querySelector<HTMLElement>("#round-score");
-  if (score) score.textContent = `${ctx.store.selfRoundScore} P`;
+  if (score) {
+    score.textContent = `${ctx.store.selfRoundScore} P`;
+    score.setAttribute("aria-label", roundScoreLabel(ctx.store.selfRoundScore));
+  }
 }
 
 /** The private found-word chips: what I found this round, with each word's
@@ -85,10 +105,10 @@ function foundHtml(store: GameStore): string {
   const chips = [...store.roundWords]
     .map(
       ([word, points]) =>
-        `<li class="chip find"><span>${escapeHtml(displayWord(word))}</span> <small>+${points}</small></li>`
+        `<li class="chip find"><span class="word">${escapeHtml(displayWord(word))}</span><small>+${points}</small></li>`
     )
     .join("");
-  return chips || `<li class="chip none">—</li>`;
+  return chips || `<li class="chip none">Noch keine Wörter.</li>`;
 }
 
 /** Rewrites the private found-word chips in place; absent for spectators. */
@@ -113,6 +133,7 @@ function liveRegionsFor(ctx: ScreenContext): readonly LiveRegion[] {
 export function paint(ctx: ScreenContext): ScreenPaint {
   const board = ctx.store.round?.board ?? [];
   const spectating = ctx.store.self.role === "spectator";
+  const playable = !spectating;
   return {
     title: `${APP_NAME} — Runde ${ctx.store.roundNumber}`,
     menuKey: `game:${ctx.store.roundNumber}`,
@@ -123,8 +144,9 @@ export function paint(ctx: ScreenContext): ScreenPaint {
         ${timerHtml(ctx)}
         <section class="panel area-board">
           <h2>Spielfeld</h2>
-          ${spectating ? "" : `<div id="trace" class="trace hint">${TRACE_HINT}</div>`}
-          ${boardHtml(board, ctx.view.boardRotation)}
+          ${playable ? `<div id="trace" class="trace hint" aria-live="polite">${TRACE_HINT}</div>` : ""}
+          ${boardHtml(board, ctx.view.boardRotation, playable)}
+          ${playable ? `<button id="submit-word-btn" type="button" class="submit-word-btn">${SUBMIT_LABEL}</button>` : ""}
           ${boardRotationHtml()}
         </section>
         ${
@@ -155,10 +177,12 @@ export function paint(ctx: ScreenContext): ScreenPaint {
       // wire rotation and leave, then rehydrate a live drag's trace.
       updateTimer(ctx);
       ctx.drag.setHitMargin(measureBoardGap(root));
-      wireBoardRotation(root, board, ctx.view, () => ctx.drag.paint());
+      wireBoardRotation(root, board, ctx.view, () => ctx.drag.paint(), playable);
+      const submit = root.querySelector<HTMLButtonElement>("#submit-word-btn");
+      if (submit) submit.onclick = () => ctx.drag.submitKeyboard();
       root.querySelector<HTMLButtonElement>("#leave-btn")!.onclick = () => ctx.actions.leaveRoom();
       // Re-render can happen mid-drag (server deltas don't pause the game);
-      // rehydrate the trace paint onto the fresh DOM.
+      // rehydrate the trace paint and focus onto the fresh DOM.
       ctx.drag.paint();
     },
     tick() {

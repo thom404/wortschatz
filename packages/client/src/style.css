@@ -22,15 +22,18 @@
   --ping: #dc2626; /* low-time urgency, shared by digits and ring */
 
   /* Shape */
-  --border: #dbe3ee;
+  --border: #dbe3ee; /* decorative dividers and panels */
+  --control-border: #74879f; /* tiles, icon/secondary buttons and fields */
+  --accent-soft-ink: #1d4ed8; /* text on --accent-soft at 4.5:1 */
   --radius: 10px; /* panels */
   --radius-s: 6px; /* inputs, buttons, badges */
   --radius-tile: 8px;
   --radius-pill: 999px; /* chips */
   --radius-code: 4px;
-  --glow: rgba(37, 99, 235, 0.35); /* focus ring / self-chip halo */
-  --glow-spread: 3px; /* focus ring */
+  --focus-ring: #2563eb; /* opaque 3 px focus outline */
+  --glow: rgba(37, 99, 235, 0.35); /* self-chip halo only */
   --halo-spread: 2px; /* self-chip halo */
+  /* The former translucent focus spread is gone: focus uses --focus-ring. */
 
   /* Spacing: one rhythm scale, never a second literal. The 320 px audit row
    * proves these values (and the chip padding below) fit without overflow. */
@@ -101,6 +104,9 @@ body[data-skin="arcade"] {
 
   /* Shape */
   --border: #263352;
+  --control-border: #5a6f96;
+  --accent-soft-ink: #22d3ee;
+  --focus-ring: #22d3ee;
   --glow: rgba(34, 211, 238, 0.55); /* brighter halo for neon */
 
   /* Floating notification layer (ADR-0018): the same arrangement, this
@@ -114,6 +120,7 @@ body {
   margin: 0;
   background: var(--surface);
   color: var(--ink);
+  line-height: 1.5;
   font-family:
     system-ui,
     -apple-system,
@@ -121,6 +128,11 @@ body {
     sans-serif;
 }
 
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+}
 h1 {
   font-size: 1.4rem;
   margin: 0 0 var(--gap);
@@ -276,10 +288,8 @@ h2 {
   display: none;
 }
 .menu-panel:focus-visible {
-  outline: none;
-  box-shadow:
-    0 0 0 var(--glow-spread) var(--glow),
-    var(--notice-shadow);
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 /* One disclosure row per entry (ADR-0023): a full-width native button and
  * the in-place panel it controls. The empty pseudo-element is a chevron, so
@@ -356,8 +366,8 @@ h2 {
   padding: var(--badge-pad-y) var(--badge-pad-x);
   border-radius: var(--radius-pill);
   background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 0.7rem;
+  color: var(--accent-soft-ink);
+  font-size: 0.75rem;
   font-weight: 400;
 }
 .menu-link {
@@ -368,13 +378,13 @@ h2 {
   color: var(--accent);
   text-decoration: none;
 }
-.menu-link:hover,
 .menu-link:focus-visible {
   text-decoration: underline;
 }
-.menu-link:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 var(--glow-spread) var(--glow);
+@media (hover: hover) {
+  .menu-link:hover {
+    text-decoration: underline;
+  }
 }
 /* The moved-in skin switcher drops its standalone panel chrome: inside the
  * Menü the panel is the surface. */
@@ -546,7 +556,7 @@ h2 {
   line-height: 1.1;
 }
 .timer-score {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--dim);
 }
@@ -578,23 +588,35 @@ h2 {
   display: inline-flex;
   align-items: center;
   gap: var(--gap-xs);
+  max-width: 100%;
+  box-sizing: border-box;
+  flex-wrap: wrap;
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   background: var(--panel);
   padding: var(--chip-pad-y) var(--chip-pad-x);
   font-size: 0.9rem;
   font-weight: 600;
-  white-space: nowrap;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .chip small {
   font-weight: 400;
   color: var(--dim);
 }
-/* Found-word chips: word + points. */
+/* Found-word chips: word + points — the word can break anywhere, while
+ * the points stay one atomic unit. */
 .chip.find {
   text-transform: uppercase;
 }
+.chip.find .word {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .chip.find small {
+  flex: none;
+  white-space: nowrap;
   color: var(--accent);
   text-transform: none;
 }
@@ -603,28 +625,51 @@ h2 {
   font-weight: 400;
   text-transform: none;
 }
-/* Player chips: connection state as a dot, role badges beside the name. */
+/* Player chips: connection state as a dot, role badges beside the name.
+ * Rank/place, badges, scores and connection state stay atomic; the
+ * nickname is the one segment that wraps inside the chip. */
+.chip .nick {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .chip .place,
 .chip .no {
   color: var(--dim);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.chip .place,
+.chip .no,
+.chip .badge,
+.chip .score,
+.chip .score-sep,
+.chip .conn {
+  flex: none;
+  white-space: nowrap;
+}
+.chip .score {
+  font-variant-numeric: tabular-nums;
+}
 .chip .badge {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.05em;
   padding: var(--badge-pad-y) var(--badge-pad-x);
   border-radius: var(--radius-pill);
 }
 .chip .badge.host {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-soft-ink);
 }
 .chip .badge.spec {
   border: 1px solid var(--border);
   color: var(--dim);
+}
+.chip .conn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-xs);
 }
 .chip .dot {
   width: var(--dot);
@@ -644,28 +689,11 @@ h2 {
   font-size: 0.8rem;
 }
 /* My own chip: the accent halo (and word "du" markers stay off — the
- * chip's order and halo carry it). */
+ * chip's order and halo carry it). The translucent glow is decorative and
+ * never doubles as a focus indicator. */
 .chip.me {
   border-color: var(--accent);
   box-shadow: 0 0 0 var(--halo-spread) var(--glow);
-}
-/* Session standings (#154): the chip can be wider than the Punkte panel's
- * content box, so its own segments wrap. Ranked and lobby chips keep the
- * single line. `max-width` plus `overflow-wrap` keeps even a pathological
- * nickname inside the panel; the halo lives in the panel padding. */
-.chip.player.session {
-  flex-wrap: wrap;
-  max-width: 100%;
-  box-sizing: border-box;
-  white-space: normal;
-}
-.chip.player.session .nick {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.chip.player.session .round-score,
-.chip.player.session .cumulative-score {
-  white-space: nowrap;
 }
 
 /* ------------------------------------------------------------------ */
@@ -700,7 +728,7 @@ input {
   box-sizing: border-box;
   margin-top: var(--gap-2xs);
   padding: var(--gap-s);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-s);
   font: inherit;
   background: var(--panel-inset);
@@ -717,12 +745,14 @@ button {
   font: inherit;
   cursor: pointer;
 }
-/* The 3 px ring fits inside the tightest rhythm (--gap-xs, 6 px), so no
- * neighbouring control paints over it or clips it. */
+/* One opaque 3 px focus outline from --focus-ring across every interactive
+ * control and link. The glow token stays a decorative self-chip halo. */
 button:focus-visible,
-input:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 var(--glow-spread) var(--glow);
+input:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 button#leave-btn,
 button#home-btn,
@@ -730,7 +760,7 @@ button#back-btn,
 button#install-dismiss-btn {
   background: transparent;
   color: var(--ink);
-  border-color: var(--border);
+  border-color: var(--control-border);
 }
 /* The outcome's one action keeps an icon plus its visible text (ADR-0022):
  * a lone icon would be worse than the word on a screen with no context. */
@@ -761,33 +791,45 @@ code {
 /* ------------------------------------------------------------------ */
 /* Board (the word-input surface) & trace                              */
 /* ------------------------------------------------------------------ */
-.board {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--board-gap);
+.board-frame {
   max-width: var(--board-width);
   margin: var(--gap-s) auto;
-  /* The grid container owns one content-independent type scale (ADR-0002).
-   * It keeps the singles-only baseline, so a digram or either/or tile never
-   * resizes the whole board; there is deliberately no per-tile `em`, whose
-   * parent resolution breaks scale-independence. */
-  font-size: 1.35rem;
-  /* No scroll/zoom under the finger during a drag. */
-  touch-action: none;
+  container-type: inline-size;
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--board-gap);
+  margin: 0;
+  /* One content-independent type scale derived from the container cell
+   * (ADR-0002): min(1.35rem, 0.38 × cell). It preserves the 100% baseline,
+   * never reads tile contents and caps cleanly at 200% root text. */
+  font-size: min(1.35rem, calc(0.38 * ((100cqi - 3 * var(--board-gap)) / 4)));
+  /* One-finger drag stays exclusive to word formation; pinch zoom is allowed. */
+  touch-action: pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
 }
 .tile {
   aspect-ratio: 1;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--panel);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-tile);
+  font: inherit;
   font-weight: 700;
   text-transform: uppercase;
+  color: var(--ink);
   position: relative;
+  cursor: pointer;
   transition:
     background 0.1s,
     color 0.1s,
@@ -797,12 +839,14 @@ code {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
+  /* Non-colour selection cue beside the accent fill. */
+  box-shadow: inset 0 0 0 3px var(--accent-ink);
 }
 .tile .pts {
   position: absolute;
   top: var(--pts-top);
   left: var(--pts-left);
-  font-size: 0.6rem;
+  font-size: min(0.6rem, calc(0.18 * ((100cqi - 3 * var(--board-gap)) / 4)));
   color: var(--dim);
   font-weight: 400;
 }
@@ -838,7 +882,7 @@ code {
   margin-top: 0;
   background: transparent;
   color: var(--ink);
-  border-color: var(--border);
+  border-color: var(--control-border);
   border-radius: var(--radius-s);
 }
 .icon-btn .icon {
@@ -867,6 +911,7 @@ code {
   line-height: 1.2;
   white-space: nowrap;
   box-shadow: var(--notice-shadow);
+  display: none;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -874,13 +919,23 @@ code {
     opacity 0.12s ease 0s,
     visibility 0s linear 0s;
 }
-.icon-btn[data-tip]:hover::after,
 .icon-btn[data-tip]:focus-visible::after {
+  display: block;
   opacity: 1;
   visibility: visible;
   transition:
     opacity 0.12s ease 300ms,
     visibility 0s linear 300ms;
+}
+@media (hover: hover) {
+  .icon-btn[data-tip]:hover::after {
+    display: block;
+    opacity: 1;
+    visibility: visible;
+    transition:
+      opacity 0.12s ease 300ms,
+      visibility 0s linear 300ms;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .icon-btn[data-tip]::after {
@@ -892,6 +947,10 @@ code {
  * never includes the live angle (ADR-0002 #174). */
 .board-rotation {
   display: flex;
+  margin: var(--gap-s) auto 0;
+}
+.submit-word-btn {
+  display: block;
   margin: var(--gap-s) auto 0;
 }
 /* Left-anchored controls sit near the panel edge, so their tooltip grows
@@ -960,9 +1019,9 @@ dd {
   font-weight: 400;
 }
 .rw .fby {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-soft-ink);
   background: var(--accent-soft);
   padding: 1px var(--gap-2xs);
   border-radius: var(--radius-pill);
@@ -980,8 +1039,13 @@ dd {
   padding: 2px var(--gap-2xs);
   border-radius: var(--radius-s);
 }
-.rw-link:hover,
 .rw-link:focus-visible {
   color: var(--accent);
   text-decoration: underline;
+}
+@media (hover: hover) {
+  .rw-link:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
 }

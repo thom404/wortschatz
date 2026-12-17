@@ -61,8 +61,24 @@ The binding strings from the #50 copy pass, as a sample of the voice:
 | Spectator note            | `Du schaust zu. Ab der nächsten Runde bist du dabei.`             |
 | Intermission scoring note | `Es zählt das Gesamtergebnis der Sitzung.`                        |
 | Pause hint                | `Der Gastgeber startet die nächste Runde.`                        |
-| Duplicate-word error      | `Das Wort hast du schon.`                                         |
+| Duplicate-word error      | `Das Wort hast du schon. Versuche es mit einem anderen.`          |
+| Invalid-word error        | `Kein gültiges Wort. Versuche es mit einem anderen.`              |
+| Empty found-word list     | `Noch keine Wörter.`                                              |
 | Taken-name error          | `Dieser Name ist bereits vergeben. Wähle einen anderen.`          |
+
+## Game-screen remediation copy (#351)
+
+The game-screen review added recovery guidance to the two shared word
+validation errors, replaced the placeholder dash in the empty found-word list
+with plain German, and taught touch players what the rotation control does:
+
+| String                    | Copy                                                                          |
+| ------------------------- | ----------------------------------------------------------------------------- |
+| Invalid-word error        | `Kein gültiges Wort. Versuche es mit einem anderen.`                          |
+| Duplicate-word error      | `Das Wort hast du schon. Versuche es mit einem anderen.`                      |
+| Empty `Deine Wörter` list | `Noch keine Wörter.`                                                          |
+| Spielanleitung rotation   | `Mit dem Pfeil unter dem Spielfeld drehst du das Spielfeld in 90°-Schritten.` |
+| Submit current word       | `Wort einreichen`                                                             |
 
 ## Related
 

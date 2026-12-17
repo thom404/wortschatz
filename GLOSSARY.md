@@ -139,7 +139,11 @@ streams the browser reports it through: a pointer stream and a touch stream may
 both describe the same finger. A gesture builds exactly one trace, and a real
 release (`pointerup` / `touchend`) or `touchcancel` ends it; a touch
 `pointercancel` does not end it while its touch stream continues. Exactly one
-`submit-word` crosses the wire per gesture.
+`submit-word` crosses the wire per gesture. The Gesture is drag-only; keyboard
+selection is a separate trace in **View state** that shares the same 8-way
+adjacency and no-reuse append rules. One board-input module owns both paths.
+See [ADR-0011](docs/adr/0011-gesture-pure-module.md) and
+[ADR-0030](docs/adr/0030-one-module-per-screen-behind-one-shell.md).
 
 ## Greeting
 
@@ -333,13 +337,15 @@ and score without an account. A lost token means a brand-new player.
 
 ## Skin
 
-A user-facing visual design of the whole app: one CSS custom-property token block
-(palette, surface, border, glow, radius — plus a per-skin `--ping` low-time colour)
-consumed by every component, plus one registry entry. Standard (light) is the
-default; Arcade (dark neon) is the second. The choice renders as `data-skin` on the
-root, can be switched from the **Menu** (ADR-0023), applies app-wide instantly, and
-persists in localStorage. No component style branches on a skin beyond tokens, and
-adding one cannot break layout. See [ADR-0002](docs/adr/0002-game-screen-layout-and-skins.md).
+A user-facing visual design of the whole app: one CSS custom-property token
+block (palette, surface, decorative `--border`, functional `--control-border`,
+`--focus-ring`, `--accent-soft-ink`, the self-chip `--glow`, radius — plus a
+per-skin `--ping` low-time colour) consumed by every component, plus one
+registry entry. Standard (light) is the default; Arcade (dark neon) is the
+second. The choice renders as `data-skin` on the root, can be switched from the
+**Menu** (ADR-0023), applies app-wide instantly, and persists in localStorage.
+No component style branches on a skin beyond tokens, and adding one cannot
+break layout. See [ADR-0002](docs/adr/0002-game-screen-layout-and-skins.md).
 
 ## Screen
 
@@ -427,17 +433,20 @@ there is no algorithmic compound validation.
 
 The client-only state a player owns beside the server-derived store: the
 chosen **Intermission** reveal order (`length`, `points` or `alphabet`), the
-**Board rotation** and the live **Gesture**. One `ViewState` module owns all
-three and their reset rules; it reads the same server messages as the store but
-needs no store handle, DOM, timer or wire access. Defaults are the grouped
-(`length`) reveal order, 0° rotation, no Gesture and an empty board identity.
-A Snapshot always returns the reveal order to the grouped default and resets
-the rotation and ends the Gesture when it names a different board (or none); a
-Round start resets the rotation, ends the Gesture and records the new board; a
-Round end ends the Gesture and keeps the rotation, reveal order and board key;
-`reset()` returns every value to its default once per **Room** visit; rotating
-the board advances one quarter turn and ends the live Gesture. The **Live
-regions** stay with the screens and are not view state. See
+**Board rotation**, the live drag **Gesture** and the keyboard selection trace.
+One `ViewState` module owns all four and their reset rules; it reads the same
+server messages as the store but needs no store handle, DOM, timer or wire
+access. Defaults are the grouped (`length`) reveal order, 0° rotation, no
+Gesture, an empty keyboard trace and an empty board identity. A Snapshot always
+returns the reveal order to the grouped default and resets the rotation, ends
+the Gesture and clears the keyboard trace when it names a different board (or
+none); a Round start resets the rotation, ends the Gesture, clears the keyboard
+trace and records the new board; a Round end ends the Gesture, clears the
+keyboard trace and keeps the rotation, reveal order and board key; `reset()`
+returns every value to its default once per **Room** visit; rotating the board
+advances one quarter turn and ends the live Gesture and keyboard trace. The
+keyboard trace obeys the same 8-way adjacency and no-reuse rules as drag. The
+**Live regions** stay with the screens and are not view state. See
 [ADR-0024](docs/adr/0024-view-state-beside-the-store.md).
 
 ## Visual regression seam

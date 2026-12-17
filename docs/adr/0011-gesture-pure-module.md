@@ -50,3 +50,13 @@ easy to regress and hard to read.
   hit-test, which would drag geometry back into the rules.
 - **Have the module build the submitted word.** Rejected: the word comes from
   the server-owned board, and the module holds no board.
+
+## Amendment (#351, 2026-12-17): the Gesture stays drag-only
+
+The board gains keyboard word formation beside the pointer/touch drag (#351).
+The pure `Gesture` module and its `GestureState` remain drag-only: one
+continuous press-to-release drag, its two event streams, bridging,
+backtracking and the once-per-tile rule are unchanged. Keyboard selection is a
+separate trace in `ViewState` beside the Gesture, sharing the 8-way adjacency
+and no-reuse rules from `board-trace` and the same board-identity reset rules,
+while pointer and keyboard input share one app-lifetime board-input module.

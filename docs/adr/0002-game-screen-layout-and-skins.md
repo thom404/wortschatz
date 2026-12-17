@@ -221,3 +221,43 @@ board kept the full size while a mixed board dropped by about 41 % at
     has not fallen below the singles baseline, and measures each tile's text
     range against its content box. Screenshot baselines that show a board
     with multi-letter tiles are refreshed in the pinned container.
+
+## Amendment (#351, 2026-12-17): interface remediation tokens, type scale and zoom
+
+The game-screen interface remediation (#351) makes the skin-token contract
+explicit about functional roles and fixes zoom, reflow and board typography at
+the shared root, so every screen keeps one design (uniformity rule §4).
+
+26. **Decorative and functional borders split.** `--border` stays decorative
+    (panels, dividers, chips, tooltips). A new `--control-border`
+    (`#74879f` Standard, `#5a6f96` Arcade) is used by tiles, icon and secondary
+    buttons and form fields, meeting at least 3:1 against panel, surface and
+    inset backgrounds in both skins.
+27. **Opaque focus ring; glow is decorative.** `--glow` remains only the
+    self-chip halo. A new opaque `--focus-ring` (`#2563eb` Standard, `#22d3ee`
+    Arcade) drives one 3 px `:focus-visible` outline across buttons, inputs,
+    selects, links and the menu panel. No focus indicator uses the translucent
+    glow or relies on `:focus-visible` being suppressed on no-hover devices.
+28. **Soft accent ink.** A new `--accent-soft-ink` (`#1d4ed8` Standard,
+    `#22d3ee` Arcade) carries host badges, `menu-current` and found-by chips on
+    their soft backgrounds, meeting 4.5:1 in both skins.
+29. **Typography roles.** Root `body` line-height is `1.5`, headings `1.2`,
+    compact chips `1.2`, the timer keeps `1.1` and tooltips `1.2`. Non-board
+    micro labels (`.timer-score`, `.chip .badge`, `.menu-current`, `.rw .fby`)
+    are `0.75rem`; badge uppercase tracking is `0.05em` while word displays
+    keep their existing tracking. Shared player and found-word chips carry one
+    wrap contract: `max-width: 100%`, wrapping enabled, breakable nicknames and
+    words, with rank, badges, scores, connection state and found-word points
+    atomic. These are literal values in shared rules, not a new token layer.
+30. **Zoom and reflow.** The viewport meta is
+    `width=device-width, initial-scale=1.0, viewport-fit=cover` with no maximum
+    scale or user-scalable restriction. The board grid uses
+    `repeat(4, minmax(0, 1fr))` and `min-width: 0` tiles so tracks shrink below
+    min-content at 320 px and 200% text. The board keeps `touch-action:
+pinch-zoom`: one-finger drag stays exclusive to word formation while pinch
+    zoom is permitted.
+31. **One container-derived board type scale.** Inside a size container around
+    the board, the letter size is `min(1.35rem, 0.38 × cell)` and the corner
+    value `min(0.6rem, 0.18 × cell)`, where the cell is the rendered grid cell.
+    At 100% text the values match the former baseline, they never read tile
+    contents, and they cap cleanly at 200% root text.
