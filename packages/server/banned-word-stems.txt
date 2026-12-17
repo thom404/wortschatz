@@ -1,0 +1,24 @@
+# Reviewed stem probe for the Banned word list (ADR-0033, #331).
+#
+# One <stem><TAB><mode> line per stem; blank lines and lines starting with "#"
+# are ignored. "prefix" matches words starting with the stem; "word" matches
+# the stem anywhere and is used only for reviewed safe stems so embedded
+# compounds such as Kongoneger/Nickneger are caught without over-matching.
+# Stems generate review candidates and guard completeness; they never
+# auto-exclude anything at runtime.
+kanak	prefix
+neger	word
+nigger	prefix
+zigeuner	prefix
+halbjude	prefix
+kulturjude	prefix
+volljude	prefix
+musel	prefix
+untermensch	prefix
+schwuchtel	prefix
+transe	prefix
+tunt	prefix
+spast	prefix
+vollspast	prefix
+mongo	prefix
+missgeburt	prefix

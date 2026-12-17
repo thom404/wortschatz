@@ -115,6 +115,75 @@ describe("runWordListAudit", () => {
     expect(report.blacklistEntries).toBe(1);
   });
 
+  it("probes reviewed stems with prefix and word modes", () => {
+    const input = {
+      words: ["Kongoneger", "Neger", "Negerant", "Nickneger", "Haus"],
+      exclusions: [],
+      upstreamBlacklist: [],
+    };
+    const prefix = runWordListAudit({ ...input, stems: ["neger\tprefix"] });
+    expect(group(prefix, "profanity-candidates")).toEqual(["neger", "negerant"]);
+    const word = runWordListAudit({ ...input, stems: ["neger\tword"] });
+    expect(group(word, "profanity-candidates")).toEqual(["kongoneger", "neger", "negerant", "nickneger"]);
+  });
+
+  it("unions exact candidate matches with stem-probe matches deterministically", () => {
+    const input = {
+      words: ["Bébé", "Haus", "Neger", "Negerant", "Negerkuss", "Schwuchtel"],
+      exclusions: ["bébé"],
+      bannedWords: ["neger", "negerkuss"],
+      keeps: ["negerant"],
+      stems: ["neger\tword", "schwuchtel\tprefix"],
+      upstreamBlacklist: [],
+      profanityCandidates: ["Neger", "Haus"],
+    };
+    const first = runWordListAudit(input);
+    const second = runWordListAudit(input);
+    expect(group(first, "profanity-candidates")).toEqual(["haus", "negerant", "schwuchtel"]);
+    expect(group(first, "profanity-candidates")).not.toContain("bébé");
+    expect(group(first, "profanity-candidates")).not.toContain("neger");
+    expect(group(first, "profanity-candidates")).not.toContain("negerkuss");
+    expect(first.acceptedWords).toBe(3);
+    expect(formatWordListAudit(second)).toBe(formatWordListAudit(first));
+  });
+
+  it("skips excluded forms in the stem probe", () => {
+    const report = runWordListAudit({
+      words: ["Neger", "Negerant"],
+      exclusions: ["neger"],
+      upstreamBlacklist: [],
+      stems: ["neger\tword"],
+    });
+    expect(group(report, "profanity-candidates")).toEqual(["negerant"]);
+  });
+
+  it("fails loudly on malformed stems and stale keep entries", () => {
+    expect(() =>
+      runWordListAudit({
+        words: ["Neger"],
+        exclusions: [],
+        upstreamBlacklist: [],
+        stems: ["neger\tregex"],
+      })
+    ).toThrow(/malformed/);
+    expect(() =>
+      runWordListAudit({
+        words: ["Haus"],
+        exclusions: [],
+        upstreamBlacklist: [],
+        keeps: ["fehlt"],
+      })
+    ).toThrow(/kept word.*not present/);
+    expect(() =>
+      runWordListAudit({
+        words: ["Haus"],
+        exclusions: [],
+        upstreamBlacklist: [],
+        bannedWords: ["fehlt"],
+      })
+    ).toThrow(/banned word.*not present/);
+  });
+
   it("fails loudly on a stale exclusion", () => {
     expect(() =>
       runWordListAudit({

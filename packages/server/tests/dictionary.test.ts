@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createDictionary, normalizeExclusions, rawLinesToWords } from "../src/dictionary/index.js";
+import {
+  createDictionary,
+  normalizeBannedWords,
+  normalizeExclusions,
+  rawLinesToWords,
+} from "../src/dictionary/index.js";
 
 const LINES = [
   "Test", // capitalised safely; membership is case-insensitive
@@ -97,6 +102,57 @@ describe("reviewed exclusions", () => {
     expect(enumerated).toContain("café");
     expect(enumerated).not.toContain("bébé");
     expect(enumerated).not.toContain("bébés");
+  });
+});
+
+/* ---------------- banned words ---------------- */
+
+describe("reviewed banned words", () => {
+  const CURATED_LINES = ["Neger", "Negerkuss", "Kongoneger", "Negerant", "Haus", "Café"];
+  // Comments, case variants and duplicates are tolerated; the seam folds
+  // them to the list's NFC lowercase canonical form.
+  const BANNED = ["# content policy", "NEGER", "neger", "", "Negerkuss", "Kongoneger"];
+  const dict = createDictionary(CURATED_LINES, [], BANNED);
+
+  it("rejects banned words generically like any other invalid word", () => {
+    expect(dict.isValid("Neger")).toBe(false);
+    expect(dict.isValid("NEGER")).toBe(false);
+    expect(dict.isValid("Negerkuss")).toBe(false);
+    expect(dict.isValid("Kongoneger")).toBe(false);
+  });
+
+  it("leaves kept and unrelated words accepted", () => {
+    expect(dict.isValid("Negerant")).toBe(true);
+    expect(dict.isValid("Haus")).toBe(true);
+    expect(dict.isValid("Café")).toBe(true);
+  });
+
+  it("normalizes and dedupes banned words like exclusions", () => {
+    expect(normalizeBannedWords(BANNED)).toEqual(["kongoneger", "neger", "negerkuss"]);
+  });
+
+  it("fails loudly when a banned entry is stale or mistyped", () => {
+    expect(() => rawLinesToWords(["Haus"], [], ["neger"])).toThrow(/banned word.*not present/);
+    expect(() => rawLinesToWords(["Haus"], [], ["fehlt"])).toThrow(/not present/);
+    expect(() => rawLinesToWords(["Haus"], [], ["de"])).toThrow(/banned word.*shorter than 3/);
+  });
+
+  it("subtracts exclusions and banned words independently", () => {
+    const lines = ["Bébé", "Neger", "Haus"];
+    const words = rawLinesToWords(lines, ["bébé"], ["neger"]);
+    expect(words).toEqual(["haus"]);
+    // Calls without the banned argument keep their previous behaviour.
+    expect(rawLinesToWords(lines, ["bébé"]).sort()).toEqual(["haus", "neger"]);
+  });
+
+  it("does not enumerate banned words on the board", () => {
+    const board = ["n", "e", "g", "e", "t", "n", "a", "r", "h", "a", "u", "s", "z", "z", "z", "z"];
+    const enumerated = dict.findWords(board);
+    expect(enumerated).toContain("negerant");
+    expect(enumerated).toContain("haus");
+    expect(enumerated).not.toContain("neger");
+    expect(enumerated).not.toContain("negerkuss");
+    expect(enumerated).not.toContain("kongoneger");
   });
 });
 

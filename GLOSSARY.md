@@ -13,6 +13,19 @@ online visit with no network. Multiplayer still needs the server. See
 [ADR-0029](docs/adr/0029-offline-app-shell-and-static-cache-policy.md) and
 [ADR-0031](docs/adr/0031-offline-solo-mode-and-local-authority.md).
 
+## Banned word list
+
+The reviewed set of valid German words blocked for content, not for linguistic
+invalidity: group-directed slurs against origin/ethnicity/nationality,
+religion/worldview, sexual orientation/gender identity and disability/chronic
+illness. It is a separate committed asset beside the **Exclusion list**, applied
+by the same single raw-lines-to-words ingestion seam as the exclusion list and
+subtracted from the one build-generated DAWG artifact shared by the server and
+**Solo mode**. Banned words are never accepted, enumerated or revealed, and are
+rejected with the ordinary generic invalid-word feedback. A reviewed stem probe
+plus an explicit keep list guard completeness; see
+[ADR-0033](docs/adr/0033-banned-word-list.md).
+
 ## Board enumeration
 
 Walking a fixed 4×4 board to find **every** valid word placeable on it, honouring
@@ -116,7 +129,8 @@ at ingestion: non-German-language forms, proper nouns/toponyms and
 abbreviations, but not German loanwords Duden accepts. It is committed beside
 the server package, applied by the single raw-lines-to-words seam shared by the
 DAWG build and the dev fallback, and validated so every entry must exist in the
-raw list. See [ADR-0001](docs/adr/0001-word-list-source-and-packaging.md).
+raw list. It is a linguistic curation list, separate from the **Banned word
+list**. See [ADR-0001](docs/adr/0001-word-list-source-and-packaging.md).
 
 ## Gesture
 
