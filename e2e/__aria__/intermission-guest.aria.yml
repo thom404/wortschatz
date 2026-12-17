@@ -1,7 +1,7 @@
 - heading "Pause" [level=1]
 - heading "Runde 1" [level=2]
 - group "Spielfeld": sch e i n ch r t a er u g l st o m en
-- button /Spielfeld um \d+° drehen/
+- button "Spielfeld um 90° drehen"
 - heading "Gefundene Wörter" [level=2]
 - button "Nach Länge sortieren" [pressed]
 - button "Nach Punkten sortieren"
