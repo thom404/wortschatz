@@ -87,3 +87,15 @@ focus, appears late, cannot be styled and does not exist on touch.
   on `#board`, which is what the drag path reads.
 - The game and intermission ARIA snapshots change shape, and the tooltip adds one
   targeted screenshot row per skin.
+
+## Amendment (#351, 2026-12-17): hover gating and rotation teaching copy
+
+The game-screen remediation gates hover-only affordances behind
+`@media (hover: hover)` so touch tooltips cannot stick after a tap: the
+icon-button tooltip and the `.menu-link` and `.rw-link` hover styles apply only
+on hover-capable devices, while their `:focus-visible` styling stays
+unconditional. Icon-only controls keep their one-string accessible name and
+tooltip rule (§3); no touch labels or tap-tooltips are added. Because touch
+users have no hover to explain the rotation control, the Spielanleitung gains
+one sentence: `Mit dem Pfeil unter dem Spielfeld drehst du das Spielfeld in
+90°-Schritten.`

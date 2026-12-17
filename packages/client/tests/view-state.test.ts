@@ -181,3 +181,59 @@ describe("View state (ADR-0024)", () => {
     expect(view.gesture).toBe(gesture);
   });
 });
+
+describe("View state keyboard selection (#351)", () => {
+  it("appends only 8-way adjacent, unused tiles and removes the last tile", () => {
+    const view = new ViewState();
+    expect(view.appendKeyboardTile(0)).toBe(true);
+    expect(view.keyboardTrace).toEqual([0]);
+    expect(view.appendKeyboardTile(3)).toBe(false); // not adjacent
+    expect(view.keyboardTrace).toEqual([0]);
+    expect(view.appendKeyboardTile(5)).toBe(true); // diagonal neighbour
+    expect(view.appendKeyboardTile(0)).toBe(false); // reuse
+    expect(view.keyboardTrace).toEqual([0, 5]);
+    expect(view.removeLastKeyboardTile()).toBe(true);
+    expect(view.keyboardTrace).toEqual([0]);
+    expect(view.removeLastKeyboardTile()).toBe(true);
+    expect(view.removeLastKeyboardTile()).toBe(false);
+    expect(view.keyboardTrace).toEqual([]);
+  });
+
+  it("shares the board-identity reset rules with the Gesture", () => {
+    const view = new ViewState();
+    view.apply(roundStarted(BOARD, 1));
+    view.appendKeyboardTile(0);
+    view.appendKeyboardTile(1);
+
+    // Same board Snapshot keeps the selection.
+    view.apply(playing(BOARD, 1));
+    expect(view.keyboardTrace).toEqual([0, 1]);
+
+    // A different board or no board clears it.
+    view.apply(playing(OTHER_BOARD, 2));
+    expect(view.keyboardTrace).toEqual([]);
+    view.appendKeyboardTile(0);
+    view.apply(lobbySnapshot({ code: ROOM_CODE, nickname: "Lena" }));
+    expect(view.keyboardTrace).toEqual([]);
+  });
+
+  it("clears on round-start, round-end, rotate and reset", () => {
+    const view = new ViewState();
+    view.apply(roundStarted(BOARD, 1));
+    view.appendKeyboardTile(0);
+    view.apply(roundStarted(OTHER_BOARD, 2));
+    expect(view.keyboardTrace).toEqual([]);
+
+    view.appendKeyboardTile(0);
+    view.apply(roundEnded(2, NO_WORDS));
+    expect(view.keyboardTrace).toEqual([]);
+
+    view.appendKeyboardTile(0);
+    view.rotate();
+    expect(view.keyboardTrace).toEqual([]);
+
+    view.appendKeyboardTile(0);
+    view.reset();
+    expect(view.keyboardTrace).toEqual([]);
+  });
+});

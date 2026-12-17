@@ -9,6 +9,7 @@ import type {
   SnapshotMsg,
   TickMsg,
   WikiLinksMsg,
+  WordAcceptedMsg,
 } from "@wortschatz/shared";
 
 /**
@@ -100,6 +101,10 @@ export const COPY = {
     points: "Punkte",
     rotate: "Spielfeld um 90° drehen",
     traceHint: "Wische über die Felder, um ein Wort zu bilden.",
+    submit: "Wort einreichen",
+    noWords: "Noch keine Wörter.",
+    countdownLabel: (digits: string) => `Verbleibende Zeit: ${digits}`,
+    roundScoreLabel: (n: number) => `Punkte in dieser Runde: ${n} Punkte`,
     spectator: "Zuschauer",
     spectatorNote: "Du schaust zu. Ab der nächsten Runde bist du dabei.",
     wikiLookup: "Bei Wiktionary nachschlagen",
@@ -148,6 +153,7 @@ export const COPY = {
     rulesNextRound: "Der Gastgeber startet die nächste Runde.",
     rulesSpectator: "Du schaust zu. Ab der nächsten Runde bist du dabei.",
     rulesTotal: "Am Ende zählt das Gesamtergebnis der Sitzung.",
+    rulesRotation: "Mit dem Pfeil unter dem Spielfeld drehst du das Spielfeld in 90°-Schritten.",
     sources: "Quellen",
     sourcesLicense: "CC0-1.0",
     sourcesExclusions: "Ausschlussliste",
@@ -160,8 +166,8 @@ export const COPY = {
     roomNotFound: "Raum nicht gefunden oder abgelaufen.",
     roomFull: "Der Raum ist voll (max. 8 Spieler).",
     nicknameTaken: "Dieser Name ist bereits vergeben. Wähle einen anderen.",
-    invalidWord: "Kein gültiges Wort.",
-    wordDuplicate: "Das Wort hast du schon.",
+    invalidWord: "Kein gültiges Wort. Versuche es mit einem anderen.",
+    wordDuplicate: "Das Wort hast du schon. Versuche es mit einem anderen.",
     roundOver: "Die Runde ist bereits vorbei.",
     rateLimited: "Zu viele Nachrichten.",
     invalidMessage: "Ungültige Nachricht.",
@@ -303,6 +309,11 @@ export function roundEnded(roundNumber: number, reveal: RevealPayload): RoundEnd
 /** One 1 Hz re-anchor of the round clock. */
 export function tick(remaining: number, deadline = Date.now() + remaining): TickMsg {
   return { type: "tick", remaining, deadline };
+}
+
+/** The synchronous accepted-word verdict for the private found-word list. */
+export function wordAccepted(word: string, points: number): WordAcceptedMsg {
+  return { type: "word-accepted", word, points };
 }
 
 /** Late-arriving exact-form Wiktionary links for the finished reveal. */

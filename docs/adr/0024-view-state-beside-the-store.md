@@ -105,3 +105,13 @@ module, where the hit-test that reads it lives. Live regions likewise move
 onto the installed screen paint. This ADR's view-state decision is unchanged:
 the reveal order, Board rotation and Gesture still belong to `ViewState` with
 the same reset table.
+
+## Amendment (#351, 2026-12-17): keyboard selection beside the Gesture
+
+`ViewState` also owns the keyboard selection trace (`keyboardTrace`) beside
+the drag Gesture. It shares every board-lifetime reset rule: `snapshot` for a
+different board, `round-start`, `round-end` and `rotate()` clear it alongside
+ending the Gesture; `reset()` returns it to empty for a fresh Room visit; a
+Snapshot for the same board keeps it. It stores grid cells like the Gesture and
+uses the shared 8-way adjacency and no-reuse append rules, while the Gesture
+itself stays drag-only (ADR-0011 amendment).

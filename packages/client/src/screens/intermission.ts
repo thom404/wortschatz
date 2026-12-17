@@ -136,7 +136,7 @@ export function paint(ctx: ScreenContext): ScreenPaint {
         <h1 class="area-title">Pause</h1>
         <section class="panel area-board">
           <h2>Runde ${finishedRoundNumber}</h2>
-          ${boardHtml(board, ctx.view.boardRotation)}
+          ${boardHtml(board, ctx.view.boardRotation, false)}
           ${boardRotationHtml()}
         </section>
         <section class="panel area-reveal">
@@ -172,7 +172,7 @@ export function paint(ctx: ScreenContext): ScreenPaint {
       // rotation, then the start/leave controls.
       ctx.drag.setHitMargin(measureBoardGap(root));
       wireRevealOrder(root, ctx);
-      wireBoardRotation(root, board, ctx.view, () => {});
+      wireBoardRotation(root, board, ctx.view, () => {}, false);
       const start = root.querySelector<HTMLButtonElement>("#start-btn");
       if (start) start.onclick = () => ctx.actions.startRound();
       root.querySelector<HTMLButtonElement>("#leave-btn")!.onclick = () => ctx.actions.leaveRoom();

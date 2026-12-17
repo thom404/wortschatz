@@ -56,6 +56,7 @@ const RULES_HTML = `
   <ul>
     <li>Erstelle einen Raum oder tritt mit einem Raumcode bei. Über den Link oder den QR-Code landen andere direkt im Raum. Ein Raum fasst bis 8 Spieler.</li>
     <li>Auf dem 4×4-Spielfeld suchst du Wörter: Wische über Felder, die waagerecht, senkrecht oder diagonal angrenzen. Jedes Feld zählt höchstens einmal pro Wort.</li>
+    <li>Mit dem Pfeil unter dem Spielfeld drehst du das Spielfeld in 90°-Schritten.</li>
     <li>Ein Wort zählt ab drei Buchstaben. Ä, ö, ü und ß gelten als echte Buchstaben. Es zählt, was in der Wortliste steht.</li>
     <li>Jede Runde dauert 2 Minuten; die Zeit läuft für alle gleich. Ein Wort bringt so viele Punkte, wie die Zahlen an seinen Feldern zusammen ergeben.</li>
     <li>Nach der Runde kommt die Pause mit dem Reveal: alle Wörter, die zu finden waren, und die Punkte. Der Gastgeber startet die nächste Runde.</li>

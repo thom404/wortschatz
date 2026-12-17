@@ -42,8 +42,8 @@ export function playerChipsHtml(store: GameStore, mode: "seats" | "ranked" | "se
     const host = p.seatId === store.hostSeatId ? `<span class="badge host">Gastgeber</span>` : "";
     const spectator = p.role === "spectator" ? `<span class="badge spec">Zuschauer</span>` : "";
     const linked = p.connected
-      ? `<span class="dot on"></span>`
-      : `<span class="dot off"></span><span class="away">unterbrochen</span>`;
+      ? `<span class="conn"><span class="dot on"></span></span>`
+      : `<span class="conn"><span class="dot off"></span><span class="away">unterbrochen</span></span>`;
     return `<li class="chip player${modifier}${me}">${prefixHtml}<span class="nick">${escapeHtml(p.nickname)}</span>${host}${spectator}${scoreHtml}${linked}</li>`;
   };
   if (mode === "ranked") {
