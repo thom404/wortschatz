@@ -51,6 +51,68 @@ A flag is not a verdict, and the second batch records that explicitly:
   and `Shōgun` stay accepted. Only forms that are languages, peoples, places or
   plain English tokens were removed.
 
+## Banned word list
+
+The **Banned word list** ([ADR-0033](adr/0033-banned-word-list.md)) is the
+separate content-policy subtraction from the same raw list. It covers
+group-directed slurs against origin/ethnicity/nationality,
+religion/worldview, sexual orientation/gender identity and
+disability/chronic illness, including historic compounds such as
+`Negerkuss`, `Negerbrot` and `Zigeunerpilz*`. General insults, sexualized or
+sexist insults and everyday vulgarity stay accepted by policy, as do neutral
+identity terms, medical/national stem uses and the documented morpheme-boundary
+controls. This is not the **Exclusion list**: it blocks content, not linguistic
+invalidity, and its policy is kept independently pinned.
+
+**Reviewed first batch (#331).** The signed-off 123 exact forms:
+68 Herkunft/Ethnie/Nationalität, 9 Religion/Weltanschauung, 30 sexuelle
+Orientierung/Geschlechtsidentität and 16 Behinderung/chronische Krankheit.
+The provenance header travels inside the asset.
+
+Committed assets, beside the Exclusion list:
+
+- `packages/server/banned-words.txt` — the **Banned word list**: one
+  NFC-lowercase exact entry per line, blank lines and `#` comments ignored,
+  deduped and validated; every entry must exist in `words`.
+- `packages/server/banned-word-stems.txt` — the reviewed stem probe, one
+  `<stem><TAB><mode>` line per stem. `prefix` matches a word's start; `word`
+  matches anywhere and is used only for reviewed safe stems so embedded
+  compounds such as `Kongoneger`/`Nickneger` are swept without over-matching.
+  Stems generate review candidates and guard completeness; they never
+  auto-exclude.
+- `packages/server/banned-word-keeps.txt` — explicit stem-sweep exceptions.
+  Audit-and-guard-only; never loaded at runtime.
+
+Both the Banned word list and the Exclusion list are subtracted in
+`rawLinesToWords` at the single ingestion seam, so the DAWG build, the server
+loader and the dev fallback cannot diverge. The one build-generated artifact is
+shared by the server and **Solo mode**, so banned words are ordinary invalid
+words in both authorities — never accepted, enumerated or revealed — and are
+rejected with the generic invalid-word feedback. A stale or mistyped banned
+entry fails the build/load loudly. The candidate source files remain **audit
+inputs, never runtime assets**; nothing in them reaches the DAWG, server or
+Solo client.
+
+The default suite guard (`banned-words.test.ts`) reads the committed raw list,
+Banned word list, keep list and stem file and fails if any raw form matching a
+reviewed stem is neither banned nor explicitly kept. Malformed stem lines and
+stale banned/keep entries fail loudly.
+
+### Pin-bump adjudication
+
+When bumping the `enz` word-list pin:
+
+1. Run `npm test`. The guard fails on every raw form matching a reviewed stem
+   that is not yet classified.
+2. Run `npm run audit-words` to inspect the new stem-probe and candidate
+   matches in the `profanity-candidates` group.
+3. Adjudicate each failing form into `banned-words.txt` or
+   `banned-word-keeps.txt`, or update a stem line when the reviewed family
+   changes.
+4. Update the word-list pin note in this guide and re-run `npm test`,
+   `npm run audit-words` and `npm run build`. The diff plus a passing suite is
+   the review artefact; there is no committed audit-report snapshot.
+
 ## Asset
 
 `packages/server/word-exclusions.txt` is the committed Exclusion list:
@@ -114,12 +176,13 @@ Groups, in report order:
    ordering violations under German collation, mirroring the remaining
    upstream `verify.sh` invariants.
 5. **profanity-candidates** — accepted forms present in the two candidate
-   sources, matched **exactly** after NFC-lowercase. This is the seed for the
-   Banned word list (#331), not a verdict: it also contains ordinary words the
-   hateful sentences happen to use (`ich`, `hasse`, `menschen`) and neutral
-   entries both sources carry (`bonze`, `nackt`). It matches no stems, prefixes
-   or substrings — stem expansion is [Decide the completeness guard after the
-   stem probe](https://github.com/thom404/wortschatz/issues/332)'s decision.
+   sources, matched **exactly** after NFC-lowercase, plus accepted forms
+   matched by the reviewed stem probe (`banned-word-stems.txt`). This is the
+   seed for the Banned word list (#331), not a verdict: it also contains
+   ordinary words the hateful sentences happen to use (`ich`, `hasse`,
+   `menschen`) and neutral entries both sources carry (`bonze`, `nackt`). The
+   stem probe obeys the stem file's `prefix`/`word` modes and never
+   auto-excludes; the classified default-suite guard remains the evidence.
 
 ## Reviewing a candidate
 

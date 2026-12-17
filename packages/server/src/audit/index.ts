@@ -17,13 +17,15 @@
  *    ordering violation under German collation.
  * 5. `profanity-candidates` — accepted forms present in the vendored
  *    banned-word candidate sources (LDNOOBW `de` and the HateCheck token
- *    index), matched exactly after NFC-lowercase. Seeds the banned-word
- *    curation; no stems, prefixes or substrings (that shape is #332's call).
+ *    index), matched exactly after NFC-lowercase, plus accepted forms matched
+ *    by the reviewed stem probe (ADR-0033). Seeds the Banned word list
+ *    curation; stems only surface review candidates and never auto-exclude.
  *
  * Output is sorted with one collator and contains no timestamps, so repeated
  * runs can be diffed.
  */
-import { normalizeExclusions, normalizeWord } from "../dictionary/index.js";
+import { normalizeBannedWords, normalizeExclusions, normalizeWord } from "../dictionary/index.js";
+import { parseKeepLines, parseStemRules, probeStems } from "../curation.js";
 
 export const AUDIT_REASONS = [
   "upstream-blacklist",
@@ -65,6 +67,22 @@ export interface WordListAuditInput {
    * Omitted means no candidate sources are wired in.
    */
   profanityCandidates?: string[];
+  /** Raw reviewed Banned word list lines; subtracted like exclusions. */
+  bannedWords?: string[];
+  /** Alias for `bannedWords` used by the audit CLI. */
+  banned?: string[];
+  /** Raw reviewed stem-file lines (`<stem><TAB><mode>`). */
+  stems?: string[];
+  /** Alias for `stems`. */
+  stemLines?: string[];
+  /** Alias for `stems`. */
+  profanityStems?: string[];
+  /** Raw reviewed keep-list lines; validated as adjudicated keeps. */
+  keeps?: string[];
+  /** Alias for `keeps`. */
+  keepLines?: string[];
+  /** Alias for `keeps`. */
+  keepWords?: string[];
 }
 
 const GERMAN_FORM = /^[a-zäöüß]+$/u;
@@ -122,7 +140,29 @@ export function runWordListAudit(input: WordListAuditInput): WordListAuditReport
       throw new Error(`word exclusion not present in the word list: "${word}"`);
     }
   }
-  const candidates = [...accepted].filter((word) => !exclusions.has(word)).sort(compareWords);
+  const bannedLines = input.bannedWords ?? input.banned ?? [];
+  const banned = new Set(normalizeBannedWords(bannedLines));
+  for (const word of banned) {
+    if (!accepted.has(word)) {
+      throw new Error(`banned word not present in the word list: "${word}"`);
+    }
+  }
+  const keepLines = input.keeps ?? input.keepLines ?? input.keepWords ?? [];
+  const keeps = parseKeepLines(keepLines);
+  for (const word of keeps) {
+    if (!accepted.has(word)) {
+      throw new Error(`kept word not present in the word list: "${word}"`);
+    }
+    if (banned.has(word)) {
+      throw new Error(`kept word is also banned: "${word}"`);
+    }
+  }
+  const subtracted = new Set([...exclusions, ...banned]);
+  const candidates = [...accepted].filter((word) => !subtracted.has(word)).sort(compareWords);
+
+  const stemLines = input.stems ?? input.stemLines ?? input.profanityStems ?? [];
+  const stemRules = parseStemRules(stemLines);
+  const stemProbe = new Set(probeStems(candidates, stemRules));
 
   const blacklist = new Set(normalizedLines(input.upstreamBlacklist));
   const candidateLines = candidateRows(input.profanityCandidates ?? []);
@@ -158,13 +198,13 @@ export function runWordListAudit(input: WordListAuditInput): WordListAuditReport
     },
     {
       reason: "profanity-candidates",
-      words: candidates.filter((word) => profanity.has(word)),
+      words: candidates.filter((word) => profanity.has(word) || stemProbe.has(word)),
     },
   ];
 
   return {
     rawWords: rawWords.length,
-    acceptedWords: accepted.size - exclusions.size,
+    acceptedWords: accepted.size - subtracted.size,
     excludedWords: exclusions.size,
     blacklistEntries: input.upstreamBlacklist.filter((line) => line.trim().length > 0).length,
     candidateEntries: candidateLines.length,
@@ -180,7 +220,7 @@ export function formatWordListAudit(report: WordListAuditReport): string {
     `words: ${report.rawWords} raw → ${report.acceptedWords} accepted (${report.excludedWords} excluded)`,
     `upstream blacklist: ${report.blacklistEntries} entries`,
     `profanity candidates: ${report.candidateEntries} entries → ${report.candidateForms} forms`,
-    "review flags only; add adjudicated entries to word-exclusions.txt",
+    "review flags only; add adjudicated entries to word-exclusions.txt or banned-words.txt",
   ];
   for (const group of report.groups) {
     lines.push("", `## ${group.reason} (${group.words.length})`);

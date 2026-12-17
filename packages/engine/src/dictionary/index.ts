@@ -12,11 +12,13 @@
  * membership; entries shorter than three letters are dropped at load;
  * colliding entries are deduped.
  *
- * Curation (ADR-0001 amendment, #107): the reviewed exclusion list is
- * subtracted here — the single ingestion seam shared by `createDictionary`,
- * the dev fallback loader and the DAWG build. Exclusion entries are
- * normalized, deduped and must exist in the raw list, so stale curation
- * fails loudly instead of silently doing nothing.
+ * Curation (ADR-0001 amendment, #107; ADR-0033): the reviewed Exclusion list
+ * and Banned word list are subtracted here — the single ingestion seam shared
+ * by `createDictionary`, the dev fallback loader and the DAWG build. Entries
+ * are normalized, deduped and must exist in the raw list, so stale curation
+ * fails loudly instead of silently doing nothing. Banned words are valid
+ * German words blocked for content; they become ordinary invalid words with
+ * no runtime filtering or special response.
  */
 import { PROTOCOL, neighbors, tileStrings, type Tile } from "@wortschatz/shared";
 import { normalizeWord } from "../text.js";
@@ -26,30 +28,52 @@ import { buildDawg, walk, type DawgNode } from "./dawg.js";
 export { normalizeWord } from "../text.js";
 
 /**
- * Exclusion-list lines → normalized, deduped entries. Blank lines and lines
+ * Reviewed list lines → normalized, deduped entries. Blank lines and lines
  * starting with `#` are comments. Entries shorter than three letters can
  * never be present in the loaded list, so they are rejected up front.
  */
-export function normalizeExclusions(lines: string[]): string[] {
+export function normalizeReviewedWords(lines: string[], label: string): string[] {
   const seen = new Set<string>();
   for (const line of lines) {
     const text = line.trim();
     if (text.length === 0 || text.startsWith("#")) continue;
     const word = normalizeWord(text);
     if (word.length < 3) {
-      throw new Error(`word exclusion shorter than 3 letters: ${JSON.stringify(text)}`);
+      throw new Error(`${label} shorter than 3 letters: ${JSON.stringify(text)}`);
     }
     seen.add(word);
   }
   return [...seen].sort();
 }
 
+/** Exclusion-list lines → normalized, deduped entries (ADR-0001). */
+export function normalizeExclusions(lines: string[]): string[] {
+  return normalizeReviewedWords(lines, "word exclusion");
+}
+
+/** Banned-word-list lines → normalized, deduped entries (ADR-0033). */
+export function normalizeBannedWords(lines: string[]): string[] {
+  return normalizeReviewedWords(lines, "banned word");
+}
+
+function requireReviewed(present: ReadonlySet<string>, entries: readonly string[], label: string): void {
+  for (const word of entries) {
+    if (!present.has(word)) {
+      throw new Error(`${label} not present in the word list: "${word}"`);
+    }
+  }
+}
+
 /**
  * Raw word-list lines → normalized, deduped, ≥3-letters entries with the
- * reviewed exclusions subtracted. Each exclusion must be present in the raw
- * list; a stale or mistyped entry is an error, not a no-op.
+ * reviewed Exclusion list and Banned word list subtracted. Each entry must be
+ * present in the raw list; a stale or mistyped entry is an error, not a no-op.
  */
-export function rawLinesToWords(lines: string[], exclusionLines: string[] = []): string[] {
+export function rawLinesToWords(
+  lines: string[],
+  exclusionLines: string[] = [],
+  bannedWordLines: string[] = []
+): string[] {
   const seen = new Set<string>();
   for (const line of lines) {
     const word = normalizeWord(line);
@@ -57,17 +81,20 @@ export function rawLinesToWords(lines: string[], exclusionLines: string[] = []):
     seen.add(word);
   }
   const exclusions = normalizeExclusions(exclusionLines);
-  for (const word of exclusions) {
-    if (!seen.has(word)) {
-      throw new Error(`word exclusion not present in the word list: "${word}"`);
-    }
-  }
+  const bannedWords = normalizeBannedWords(bannedWordLines);
+  requireReviewed(seen, exclusions, "word exclusion");
+  requireReviewed(seen, bannedWords, "banned word");
   for (const word of exclusions) seen.delete(word);
+  for (const word of bannedWords) seen.delete(word);
   return [...seen];
 }
 
-export function createDictionary(lines: string[], exclusionLines: string[] = []): Dictionary {
-  const root = buildDawg(rawLinesToWords(lines, exclusionLines));
+export function createDictionary(
+  lines: string[],
+  exclusionLines: string[] = [],
+  bannedWordLines: string[] = []
+): Dictionary {
+  const root = buildDawg(rawLinesToWords(lines, exclusionLines, bannedWordLines));
   return new Dictionary(root);
 }
 

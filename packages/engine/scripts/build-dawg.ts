@@ -1,12 +1,12 @@
 /**
  * DAWG artifact generation for both authorities (ADR-0001, ADR-0031): the
- * committed raw word list plus the reviewed exclusion list produce one
- * artifact. The default run writes it to the client's stable public path
+ * committed raw word list plus the reviewed Exclusion list and Banned word
+ * list produce one artifact. The default run writes it to the client's stable public path
  * `/data/dawg.bin` and to the server's artifact-first loader path; it is never
  * committed.
  *
  *   node --experimental-strip-types packages/engine/scripts/build-dawg.ts \
- *        [--words <path>] [--exclusions <path>] [--out <path>]
+ *        [--words <path>] [--exclusions <path>] [--banned <path>] [--out <path>]
  */
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -26,19 +26,21 @@ const arg = (name: string, fallback: string): string => {
 
 const wordsPath = arg("--words", "../../../words");
 const exclusionsPath = arg("--exclusions", "../../server/word-exclusions.txt");
+const bannedWordsPath = arg("--banned", "../../server/banned-words.txt");
 const outPath = arg("--out", "../../client/public/data/dawg.bin");
 
 const lines = readFileSync(wordsPath, "utf8")
   .split("\n")
   .filter((l) => l.trim().length > 0);
 const exclusionLines = readFileSync(exclusionsPath, "utf8").split("\n");
+const bannedWordLines = readFileSync(bannedWordsPath, "utf8").split("\n");
 
 // Single ingestion seam: the same subtraction the dev fallback uses.
-const words = rawLinesToWords(lines, exclusionLines);
+const words = rawLinesToWords(lines, exclusionLines, bannedWordLines);
 // Sub-3 trim: the pinned list's known 90 two-letter entries never enter.
 const sub3 = lines.length - lines.filter((l) => normalizeWord(l).length >= 3).length;
 console.log(
-  `build-dawg: ${lines.length} lines → ${words.length} unique entries ≥3 letters (sub-3 dropped: ${sub3}, exclusions applied: ${exclusionLines.filter((l) => l.trim() && !l.trim().startsWith("#")).length})`
+  `build-dawg: ${lines.length} lines → ${words.length} unique entries ≥3 letters (sub-3 dropped: ${sub3}, exclusions applied: ${exclusionLines.filter((l) => l.trim() && !l.trim().startsWith("#")).length}, banned words applied: ${bannedWordLines.filter((l) => l.trim() && !l.trim().startsWith("#")).length})`
 );
 if (sub3 !== 90) {
   console.error(`build-dawg: unexpected sub-3 count (${sub3} ≠ 90) — refusing to emit the artifact`);

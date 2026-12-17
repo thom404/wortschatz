@@ -1,0 +1,103 @@
+# Reviewed keeps for the banned-word stem sweep (ADR-0033, #331).
+#
+# Explicit exceptions to the reviewed stem file: every raw word matching a
+# reviewed stem must be either in banned-words.txt or here. One NFC-lowercase
+# entry per line; blank lines and lines starting with "#" are ignored.
+# Audit-and-guard-only: this file is never loaded at runtime.
+
+# Morpheme-boundary false-positive controls for transe-, tunt- and neger-.
+negerant
+negeranten
+negerantin
+negerantinnen
+transept
+transepte
+transepten
+transeptes
+transepts
+tunt
+tuntest
+tuntet
+tuntete
+tuntetest
+
+# Neutral identity and national terms kept by policy (Muselman*, Mongol*).
+mongole
+mongolei
+mongolen
+mongolid
+mongolide
+mongolidem
+mongoliden
+mongolider
+mongolidere
+mongoliderem
+mongolideren
+mongoliderer
+mongolideres
+mongolides
+mongolideste
+mongolidestem
+mongolidesten
+mongolidester
+mongolidestes
+mongolin
+mongolinnen
+mongolisch
+mongolische
+mongolischem
+mongolischen
+mongolischer
+mongolischere
+mongolischerem
+mongolischeren
+mongolischerer
+mongolischeres
+mongolisches
+mongolischs
+mongolischste
+mongolischstem
+mongolischsten
+mongolischster
+mongolischstes
+muselman
+muselmane
+muselmanen
+
+# Medical Spastik*/spastisch*/Spastiker* family.
+spastik
+spastiken
+spastiker
+spastikerin
+spastikerinnen
+spastikern
+spastikers
+spastisch
+spastische
+spastischem
+spastischen
+spastischer
+spastischere
+spastischerem
+spastischeren
+spastischerer
+spastischeres
+spastisches
+spastischste
+spastischstem
+spastischsten
+spastischster
+spastischstes
+
+# False-positive and out-of-scope controls from the candidate sources.
+fotzelschnitte
+fickfack
+pissoir
+abmarsch
+bonze
+fratze
+kimme
+mufti
+rosette
+nackt
+penis

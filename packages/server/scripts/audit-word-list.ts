@@ -1,13 +1,15 @@
 /**
- * On-demand word-list audit (ADR-0001 amendment, #107). Deterministic and
- * offline: it reads the vendored raw list, the reviewed exclusions, the
- * vendored upstream `enz` blacklist and the two banned-word candidate sources
- * (#333), then prints candidates grouped by reason. Nothing is removed
- * automatically — a human curates.
+ * On-demand word-list audit (ADR-0001 amendment, #107; ADR-0033).
+ * Deterministic and offline: it reads the vendored raw list, the reviewed
+ * Exclusion list, the reviewed Banned word list, the reviewed stem/keep
+ * assets, the vendored upstream `enz` blacklist and the two banned-word
+ * candidate sources (#333), then prints candidates grouped by reason. Nothing
+ * is removed automatically — a human curates.
  *
  *   npm run build && npm run audit-words
  *   node --experimental-strip-types packages/server/scripts/audit-word-list.ts \
- *        [--words <path>] [--exclusions <path>] [--blacklist <path>] \
+ *        [--words <path>] [--exclusions <path>] [--banned <path>] \
+ *        [--stems <path>] [--keeps <path>] [--blacklist <path>] \
  *        [--ldnoobw <path>] [--hatecheck <path>]
  *
  * Like board-sim, full-list runs are ad hoc and stay out of the default
@@ -18,7 +20,13 @@ import { readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runWordListAudit, formatWordListAudit } from "../dist/audit/index.js";
-import { defaultExclusionsPath, defaultWordsPath } from "../dist/dictionary/loader.js";
+import {
+  defaultBannedWordsPath,
+  defaultBannedWordKeepsPath,
+  defaultBannedWordStemsPath,
+  defaultExclusionsPath,
+  defaultWordsPath,
+} from "../dist/dictionary/loader.js";
 
 const BLACKLIST_SHA256 = "7feaaed9b39473f01de967caf2da7e3f5cf34a2dad49fb6a5d5b6840d51acf68";
 const LDNOOBW_SHA256 = "ebe44d7772897390e27f7bec412fdcdf0efc294e4db157f8487c4cd8d4fabd55";
@@ -34,6 +42,9 @@ const arg = (name: string, fallback: string): string => {
 
 const wordsPath = arg("--words", defaultWordsPath());
 const exclusionsPath = arg("--exclusions", defaultExclusionsPath());
+const bannedWordsPath = arg("--banned", defaultBannedWordsPath());
+const stemsPath = arg("--stems", defaultBannedWordStemsPath());
+const keepsPath = arg("--keeps", defaultBannedWordKeepsPath());
 const defaultBlacklistPath = resolve(join(here, "..", "data", "enz-blacklist"));
 const blacklistPath = arg("--blacklist", defaultBlacklistPath);
 const defaultLdnoobwPath = resolve(join(here, "..", "data", "ldnoobw-de"));
@@ -72,6 +83,9 @@ const hatecheckRaw = readPinned(
 const report = runWordListAudit({
   words: readLines(wordsPath),
   exclusions: readLines(exclusionsPath),
+  bannedWords: readLines(bannedWordsPath),
+  stems: readLines(stemsPath),
+  keeps: readLines(keepsPath),
   upstreamBlacklist: blacklistRaw.split("\n"),
   profanityCandidates: [...ldnoobwRaw.split("\n"), ...hatecheckRaw.split("\n")],
 });
