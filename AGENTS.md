@@ -78,7 +78,28 @@ full-page screenshots against committed baselines; it never runs as part of
 
 Skills are vendored here, not installed globally: `.agents/skills/` holds the
 skill files and `skills-lock.json` pins their source and hashes. Refresh with
-`npx skills update` and commit the diff.
+`npx skills update` and commit the diff. `npx skills list` shows what is
+installed and `npx skills check` verifies the files against the lock.
+
+Two sources are vendored:
+
+- **`mattpocock/skills`** — engineering, workflow, research and writing skills
+  (for example `tdd`, `code-review`, `diagnosing-bugs`, `domain-modeling`,
+  `grilling`, `research`, `prototype`, `triage` and `writing-for-agents`). The
+  repo-specific conventions they consume are in `docs/agents/`.
+- **`jakubkrehel/skills`** — interface and design skills:
+  - `better-interface` orchestrates a cross-discipline review through
+    `better-accessibility`, `better-layout`, `better-writing`,
+    `better-typography`, `better-colors`, `better-ui` and `better-motion`.
+  - `interface-review` reviews a branch, pull request or uncommitted change
+    for introduced and regressed interface problems.
+  - `viewport-audit` checks layouts across viewports and browsers.
+  - `state-machine`, `variant` and `break` render a component in isolation to
+    inspect its states, compare alternatives and stress-test scenarios.
+  - `build-design` builds UI from a Figma file or design image and
+    `explain-interface` explains how an existing interface was built.
+  - `afk` works through the project on a local branch while you are away, and
+    `upskill` proposes skills, hooks and automations that would save time.
 
 ### Issue tracker
 
