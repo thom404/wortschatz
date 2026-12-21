@@ -320,25 +320,29 @@ describe("board keyboard and screen-reader interaction (#344)", () => {
 });
 
 describe("game-screen copy and accessible labels (#348)", () => {
-  it("labels the countdown as a timer and the round score without a live role", () => {
+  it("labels the countdown as a timer and exposes the round score as separate accessible text", () => {
     driveToRoundOne(app!);
     const countdown = app!.root.querySelector<HTMLElement>("#countdown")!;
     expect(countdown.getAttribute("role")).toBe("timer");
     expect(countdown.getAttribute("aria-label")).toBe(COPY.game.countdownLabel("2:00"));
 
     const score = app!.root.querySelector<HTMLElement>("#round-score")!;
-    expect(score.textContent).toBe("0 P");
-    expect(score.getAttribute("aria-label")).toBe(COPY.game.roundScoreLabel(0));
+    const visible = score.querySelector<HTMLElement>(".timer-score-value")!;
+    const label = score.querySelector<HTMLElement>(".timer-score-label")!;
+    expect(score.getAttribute("aria-label")).toBeNull();
     expect(score.getAttribute("role")).toBeNull();
     expect(score.getAttribute("aria-live")).toBeNull();
+    expect(visible.getAttribute("aria-hidden")).toBe("true");
+    expect(visible.textContent).toBe("0 P");
+    expect(label.textContent).toBe(COPY.game.roundScoreLabel(0));
 
     app!.conn().feed(tick(99_000));
     expect(app!.root.querySelector("#countdown")!.getAttribute("aria-label")).toBe(
       COPY.game.countdownLabel("1:39")
     );
     app!.conn().feed({ type: "word-accepted", word: "HAU", points: 5 });
-    expect(app!.root.querySelector("#round-score")!.textContent).toBe("5 P");
-    expect(app!.root.querySelector("#round-score")!.getAttribute("aria-label")).toBe(
+    expect(app!.root.querySelector("#round-score .timer-score-value")!.textContent).toBe("5 P");
+    expect(app!.root.querySelector("#round-score .timer-score-label")!.textContent).toBe(
       COPY.game.roundScoreLabel(5)
     );
   });

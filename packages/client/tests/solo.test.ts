@@ -152,7 +152,7 @@ describe("solo mode through the app shell", () => {
 
       app.conn().request({ type: "submit-word", word: "haus" });
       expect(app.root.querySelector("#found")!.textContent).toContain("haus");
-      expect(app.root.querySelector("#round-score")!.textContent).toBe("5 P");
+      expect(app.root.querySelector("#round-score .timer-score-value")!.textContent).toBe("5 P");
 
       clock.advance(120_000);
       await vi.waitFor(() => expect(app.root.querySelector("#screen h1")!.textContent).toBe("Pause"));

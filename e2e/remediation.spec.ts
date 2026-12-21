@@ -60,10 +60,11 @@ test("board keyboard formation, editing, submission and focus restoration", asyn
   }
   await expect(page.locator("#countdown")).toHaveAttribute("role", "timer");
   await expect(page.locator("#countdown")).toHaveAttribute("aria-label", "Verbleibende Zeit: 1:40");
-  await expect(page.locator("#round-score")).toHaveAttribute(
-    "aria-label",
-    "Punkte in dieser Runde: 0 Punkte"
-  );
+  const score = page.locator("#round-score");
+  await expect(score.locator(".timer-score-value")).toHaveText("0 P");
+  await expect(score.locator(".timer-score-value")).toHaveAttribute("aria-hidden", "true");
+  await expect(score.locator(".timer-score-label")).toHaveText("Punkte in dieser Runde: 0 Punkte");
+  await expect(score).not.toHaveAttribute("aria-label");
   await expect(page.locator("#found .chip.none")).toHaveText("Noch keine Wörter.");
   await expect(page.locator("#submit-word-btn")).toBeDisabled();
 
@@ -117,6 +118,31 @@ test("board keyboard formation, editing, submission and focus restoration", asyn
     player: seat({ seatId: 2, nickname: "Ben" }),
   });
   await expect(page.locator("#board .tile").nth(2)).toBeFocused();
+});
+
+test("round score exposes accessible text, not the visible P abbreviation, in the AX tree", async ({
+  page,
+}) => {
+  const wire = await openScene(page, { viewport: DESKTOP, skin: "standard", scene: gameScene() });
+  const score = page.locator("#round-score");
+
+  await expect(score.locator(".timer-score-value")).toHaveText("0 P");
+  await expect(score.locator(".timer-score-value")).toHaveAttribute("aria-hidden", "true");
+  await expect(score.locator(".timer-score-label")).toHaveText("Punkte in dieser Runde: 0 Punkte");
+  await expect(page.locator("#timer")).toMatchAriaSnapshot(`
+    - 'timer /Verbleibende Zeit: 1:40/'
+    - text: 'Punkte in dieser Runde: 0 Punkte'
+  `);
+  expect(await page.locator("#timer").ariaSnapshot()).not.toMatch(/\b\d+ P\b/);
+
+  wire.send(wordAccepted("hau", 5));
+  await expect(score.locator(".timer-score-value")).toHaveText("5 P");
+  await expect(score.locator(".timer-score-label")).toHaveText("Punkte in dieser Runde: 5 Punkte");
+  await expect(page.locator("#timer")).toMatchAriaSnapshot(`
+    - 'timer /Verbleibende Zeit: 1:40/'
+    - text: 'Punkte in dieser Runde: 5 Punkte'
+  `);
+  expect(await page.locator("#timer").ariaSnapshot()).not.toMatch(/\b\d+ P\b/);
 });
 
 test("restores focus to the same board tile or control across same-key rebuilds", async ({ page }) => {
@@ -191,6 +217,58 @@ test("zoom is allowed and the board reflows at 320 px with 200% text", async ({ 
   );
   expect(escaped).toEqual([]);
 });
+
+for (const skin of ["standard", "arcade"] as const) {
+  test(`empty Deine Wörter state wraps within the panel at 320 px and 200% text · ${skin}`, async ({
+    page,
+  }) => {
+    await openScene(page, {
+      viewport: { width: 320, height: 640 },
+      skin,
+      scene: gameScene(),
+    });
+    await expect(page.locator("#found .chip.none")).toHaveText("Noch keine Wörter.");
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+
+    await expect(page.locator(".area-found")).toMatchAriaSnapshot(`
+      - heading "Deine Wörter" [level=2]
+      - list:
+        - listitem: Noch keine Wörter.
+    `);
+
+    const layout = await page.evaluate(() => {
+      const item = document.querySelector<HTMLElement>("#found .chip.none")!;
+      const panel = item.closest(".area-found")!;
+      const range = document.createRange();
+      range.selectNodeContents(item);
+      const itemBox = item.getBoundingClientRect();
+      const panelBox = panel.getBoundingClientRect();
+      const style = getComputedStyle(item);
+      return {
+        documentWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+        itemLeft: itemBox.left,
+        itemRight: itemBox.right,
+        panelLeft: panelBox.left,
+        panelRight: panelBox.right,
+        itemClientWidth: item.clientWidth,
+        itemScrollWidth: item.scrollWidth,
+        textLines: range.getClientRects().length,
+        whiteSpace: style.whiteSpace,
+        overflowWrap: style.overflowWrap,
+      };
+    });
+    expect(layout.documentWidth).toBeLessThanOrEqual(layout.viewportWidth);
+    expect(layout.itemLeft).toBeGreaterThanOrEqual(layout.panelLeft - 0.5);
+    expect(layout.itemRight).toBeLessThanOrEqual(layout.panelRight + 0.5);
+    expect(layout.itemScrollWidth).toBeLessThanOrEqual(layout.itemClientWidth + 1);
+    expect(layout.whiteSpace).toBe("normal");
+    expect(layout.overflowWrap).toBe("anywhere");
+    expect(layout.textLines).toBeGreaterThanOrEqual(2);
+  });
+}
 
 for (const skin of ["standard", "arcade"] as const) {
   test(`shared token roles and focus ring contrast · ${skin}`, async ({ page }) => {
