@@ -1792,19 +1792,25 @@ describe("mountable app", () => {
       // Fresh round: full ring, digits at the deadline, round score reset.
       expect(timer.style.getPropertyValue("--p")).toBe("1.0000");
       expect(app!.root.querySelector("#countdown")!.textContent).toBe("2:00");
-      expect(app!.root.querySelector("#round-score")!.textContent).toBe(COPY.scores.points(0));
+      expect(app!.root.querySelector("#round-score .timer-score-value")!.textContent).toBe(
+        COPY.scores.points(0)
+      );
       expect(timer.classList.contains("low")).toBe(false);
 
       // The synchronous verdict raises the centered round score at once…
       app!.conn().feed({ type: "word-accepted", word: "HAU", points: 5 });
-      expect(app!.root.querySelector("#round-score")!.textContent).toBe(COPY.scores.points(5));
+      expect(app!.root.querySelector("#round-score .timer-score-value")!.textContent).toBe(
+        COPY.scores.points(5)
+      );
       // …and a full scoreboard broadcast re-anchors to the server's value.
       app!.conn().feed({
         type: "score-update",
         roundNumber: 1,
         scores: [{ seatId: 1, nickname: "Lena", roundScore: 7, cumulativeScore: 7 }],
       });
-      expect(app!.root.querySelector("#round-score")!.textContent).toBe(COPY.scores.points(7));
+      expect(app!.root.querySelector("#round-score .timer-score-value")!.textContent).toBe(
+        COPY.scores.points(7)
+      );
 
       // A low-time tick: digits and ring take the one shared `low` look,
       // ring fraction shrinking with the interpolated remaining time.
@@ -1868,7 +1874,9 @@ describe("mountable app", () => {
     });
     expect(app!.root.querySelector("#timer")).toBe(timer);
     expect(app!.root.querySelector("#countdown")).toBe(digits);
-    expect(app!.root.querySelector("#round-score")!.textContent).toBe(COPY.scores.points(7));
+    expect(app!.root.querySelector("#round-score .timer-score-value")!.textContent).toBe(
+      COPY.scores.points(7)
+    );
     expect(app!.root.querySelector<HTMLElement>("#players")!.textContent).toContain(COPY.scores.points(7));
 
     // An accepted word refreshes the private found-word chips and the centered
@@ -1876,7 +1884,7 @@ describe("mountable app", () => {
     app!.conn().feed({ type: "word-accepted", word: "HAU", points: 5 });
     expect(app!.root.querySelector("#timer")).toBe(timer);
     expect(app!.root.querySelector("#countdown")).toBe(digits);
-    expect(app!.root.querySelector("#round-score")!.textContent).toBe("12 P");
+    expect(app!.root.querySelector("#round-score .timer-score-value")!.textContent).toBe("12 P");
     expect(app!.root.querySelector("#found .chip.find")!.textContent).toContain("HAU");
 
     // A structural delta (a roster join) still rebuilds the whole screen: a
