@@ -146,7 +146,7 @@ export function paint(ctx: ScreenContext): ScreenPaint {
           <h2>Spielfeld</h2>
           ${playable ? `<div id="trace" class="trace hint" aria-live="polite">${TRACE_HINT}</div>` : ""}
           ${boardHtml(board, ctx.view.boardRotation, playable)}
-          ${playable ? `<button id="submit-word-btn" type="button" class="submit-word-btn">${SUBMIT_LABEL}</button>` : ""}
+          ${playable ? `<button id="submit-word-btn" type="button" class="submit-word-btn" disabled>${SUBMIT_LABEL}</button>` : ""}
           ${boardRotationHtml()}
         </section>
         ${

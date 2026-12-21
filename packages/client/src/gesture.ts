@@ -9,8 +9,13 @@
  * traced tiles a real release submits.
  *
  * Keeping the rules here lets a plain sequence of samples exercise them
- * without a DOM geometry stub. See [GLOSSARY](../../../GLOSSARY.md): Gesture.
+ * without a DOM geometry stub. The shared 8-way adjacency, no-reuse and
+ * stair-step bridge rules live in `board-trace` and are consumed by both this
+ * Gesture and keyboard selection. See [GLOSSARY](../../../GLOSSARY.md):
+ * Gesture.
  */
+
+import { bridgeTraceTile, removeLastTraceTile } from "./board-trace.js";
 
 /** The two independent event streams a browser reports one finger through:
  *  the pointer stream and the touch stream. */
@@ -185,31 +190,11 @@ function extend(state: GestureState, sample: GestureSample): GestureOutcome {
   if (last === undefined || sample.tile === last) return ignored(state);
   const prev = trace[trace.length - 2];
   if (sample.tile === prev) {
-    return changed({ ...state, trace: trace.slice(0, -1) });
+    return changed({ ...state, trace: removeLastTraceTile(trace) });
   }
-  const steps = bridgeSteps(last, sample.tile);
-  if (steps.length === 0 || steps.some((step) => trace.includes(step))) return ignored(state);
+  const steps = bridgeTraceTile(trace, sample.tile);
+  if (steps === null) return ignored(state);
   return changed({ ...state, trace: [...trace, ...steps] });
-}
-
-/**
- * The run of 8-way adjacent tiles from `from` to `to` that closes a gap
- * between sparse samples: it excludes `from`, ends at `to`, and takes one row
- * and/or column toward the target each step (diagonal-first stair-step).
- * Empty when `from === to`.
- */
-function bridgeSteps(from: number, to: number): number[] {
-  const steps: number[] = [];
-  let row = Math.floor(from / 4);
-  let col = from % 4;
-  const toRow = Math.floor(to / 4);
-  const toCol = to % 4;
-  while (row !== toRow || col !== toCol) {
-    row += Math.sign(toRow - row);
-    col += Math.sign(toCol - col);
-    steps.push(row * 4 + col);
-  }
-  return steps;
 }
 
 /** A sample that changed the trace and is part of the live gesture. */

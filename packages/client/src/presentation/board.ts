@@ -26,13 +26,19 @@ function pointsDisplay(values: readonly number[]): string {
   return values.every((v) => v === first) ? String(first) : values.join("/");
 }
 
+/** The visually hidden keyboard instructions the playable board describes
+ *  itself with (#344). */
+export const BOARD_KEYBOARD_HELP =
+  "Wähle Felder mit Tab oder den Pfeiltasten und füge sie mit Eingabetaste oder Leertaste hinzu. Mit Rücktaste entfernst du das letzte Feld, mit Escape die ganze Auswahl und mit Wort einreichen gibst du das Wort ab.";
+
 /**
  * One board tile: the displayed letters, the points in the old index corner
  * (hidden from assistive technology, since the tile's label already carries
  * them) and the whole tile as the hover target. Playable tiles are native
- * buttons inside the named Spielfeld group; intermission and spectator
- * boards render the same tile as a static element. Both the game and
- * intermission boards render through this one path (ADR-0002).
+ * buttons inside the named Spielfeld group and carry no native `title` (the
+ * points must not be announced twice); intermission and spectator boards
+ * render the same tile as a static element, keeping the hover title. Both
+ * the game and intermission boards render through this one path (ADR-0002).
  */
 function tileHtml(t: string, playable: boolean): string {
   const letters = displayTile(t);
@@ -41,18 +47,23 @@ function tileHtml(t: string, playable: boolean): string {
   const label = `${letters}, ${points}`;
   const content = `${escapeHtml(letters)}<span class="pts" aria-hidden="true">${escapeHtml(pointsDisplay(values))}</span>`;
   if (playable) {
-    return `<button type="button" class="tile" title="${escapeHtml(points)}" aria-label="${escapeHtml(label)}" aria-pressed="false">${content}</button>`;
+    return `<button type="button" class="tile" aria-label="${escapeHtml(label)}" aria-pressed="false">${content}</button>`;
   }
   return `<div class="tile" title="${escapeHtml(points)}" aria-label="${escapeHtml(label)}">${content}</div>`;
 }
 
 /** The 4×4 board both screens share, wrapped in one size container so the
  *  type scale derives from the rendered cell. The board is a named
- *  `Spielfeld` group; rotation only permutes the cells (ADR-0002 amendment
- *  #151): the tile markup stays upright and the server board array is never
- *  reordered. */
+ *  `Spielfeld` group; a playable board also references its visually hidden
+ *  keyboard instructions. Rotation only permutes the cells (ADR-0002
+ *  amendment #151): the tile markup stays upright and the server board array
+ *  is never reordered. */
 export function boardHtml(board: readonly string[], rotation: BoardRotation, playable = false): string {
-  return `<div class="board-frame"><div id="board" class="board" role="group" aria-label="Spielfeld" data-rotation="${rotation}"${playable ? ` data-playable="true"` : ""}>${boardTilesHtml(board, rotation, playable)}</div></div>`;
+  const help = playable
+    ? `<p id="board-keyboard-help" class="visually-hidden">${escapeHtml(BOARD_KEYBOARD_HELP)}</p>`
+    : "";
+  const describedby = playable ? ` aria-describedby="board-keyboard-help"` : "";
+  return `${help}<div class="board-frame"><div id="board" class="board" role="group" aria-label="Spielfeld"${describedby} data-rotation="${rotation}"${playable ? ` data-playable="true"` : ""}>${boardTilesHtml(board, rotation, playable)}</div></div>`;
 }
 
 /** The tiles in rotated render order: each cell shows the tile the module's

@@ -20,11 +20,11 @@ import type { ViewState } from "./view-state.js";
  * its rotation/leave/submit controls and asks this handle to paint after a
  * rebuild or a rotation.
  *
- * The drag/trace rules live in the pure `gesture` module (#120) and the
- * keyboard adjacency rules in `board-trace`; this wiring turns each event
- * into normalized input, feeds it to the rules and paints or submits what
- * the rules decide. The Gesture stays drag-only; keyboard selection lives in
- * `ViewState` beside it.
+ * The drag/trace rules live in the pure `gesture` module (#120), which consumes
+ * the shared 8-way adjacency and no-reuse rules in `board-trace`; this wiring
+ * turns each event into normalized input, feeds it to the rules and paints or
+ * submits what the rules decide. The Gesture stays drag-only; keyboard
+ * selection lives in `ViewState` beside it.
  *
  * One gesture, both streams (this supersedes the #19 "pointer events carry
  * touch; touch handlers no-op once a pointer drag is live" decision): a
@@ -40,7 +40,7 @@ import type { ViewState } from "./view-state.js";
  */
 
 /** The one sentence the drag surface shows between words. */
-export const TRACE_HINT = "Wische über die Felder, um ein Wort zu bilden.";
+export const TRACE_HINT = "Wische oder wähle Felder, um ein Wort zu bilden.";
 
 /** The shell-facing handle Game uses; the listeners themselves stay
  *  app-lifetime. `setHitMargin` takes the gap Game measured after a render,
@@ -68,7 +68,11 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
   const { root, store, view } = opts;
   let clearHitMargin = 0;
   let paintedBoard: HTMLElement | null = null;
-  let focusedTile: { key: string; cell: number } | null = null;
+  let focusedItem: FocusedItem | null = null;
+
+  /** The Game controls whose stable ids let a same-key rebuild return focus;
+   *  everything else inside the screen is deliberately not remembered. */
+  const FOCUS_CONTROLS = "#submit-word-btn, #board-rotation, #leave-btn";
 
   /** The identity of the current Game screen: same round key across a
    *  rebuild, different for another round or room. */
@@ -171,9 +175,9 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
   };
 
   /** Keyboard operation on the focused tile: Enter/Space append, Backspace
-   *  or Escape removes the last tile, arrows move focus without replacing
-   *  Tab. Keyboard activation is handled on keydown rather than click, so a
-   *  pointer click on a tile can never trigger the keyboard append path. */
+   *  removes the last tile, Escape clears the whole trace, arrows move focus
+   *  without replacing Tab. Keyboard activation is handled on keydown, so
+   *  keyboard activation itself never needs pointer-click suppression. */
   const onKeyDown = (ev: KeyboardEvent) => {
     if (!mayBegin()) return;
     const target = ev.target;
@@ -215,24 +219,62 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
     if (ev.key === "Backspace" || ev.key === "Escape") {
       if (view.gesture || view.keyboardTrace.length === 0) return;
       ev.preventDefault();
-      if (view.removeLastKeyboardTile()) paint();
+      if (ev.key === "Backspace") view.removeLastKeyboardTile();
+      else view.clearKeyboardTrace();
+      paint();
     }
   };
 
-  /** Records the focused tile so a same-key Game rebuild can return focus to
-   *  the same cell; moving focus to another control clears the memory. */
+  /** Pointer and touch clicks carry a click count (and may carry a
+   *  pointerType); keyboard, `.click()` and AT-synthesized activation carry
+   *  detail 0. Only pointer/touch-originated clicks are suppressed. */
+  const isPointerClick = (ev: MouseEvent): boolean => {
+    const pointerType = (ev as MouseEvent & { pointerType?: string }).pointerType;
+    return ev.detail > 0 || (pointerType !== undefined && pointerType !== "");
+  };
+
+  /** Assistive-technology and programmatic click activation on a playable
+   *  tile appends through the same trace rules as Enter/Space; pointer/touch
+   *  clicks are suppressed so a drag or tap never also feeds this path. */
+  const onClick = (ev: MouseEvent) => {
+    if (!mayBegin() || view.gesture) return;
+    if (isPointerClick(ev)) return;
+    const tile = tileFromEvent(ev.target);
+    if (!tile || !(tile.el instanceof HTMLButtonElement)) return;
+    ev.preventDefault();
+    if (view.appendKeyboardTile(tile.index)) paint();
+  };
+
+  /** Resolves an event target to one of the Game's stable-id controls. */
+  const controlFromEvent = (target: EventTarget | null): HTMLElement | null => {
+    if (!(target instanceof Element)) return null;
+    const el = target.closest<HTMLElement>(FOCUS_CONTROLS);
+    if (!el || !root.contains(el)) return null;
+    return el;
+  };
+
+  /** Records the focused tile and control so a same-key Game rebuild can
+   *  return focus to the same board index or control id; moving focus
+   *  elsewhere clears the memory. Only the playable Game screen is tracked. */
   const onFocusIn = (ev: FocusEvent) => {
+    if (store.phase !== "playing") {
+      focusedItem = null;
+      return;
+    }
     const tile = tileFromEvent(ev.target);
     if (tile && tile.el instanceof HTMLButtonElement) {
-      focusedTile = { key: screenKey(), cell: tile.index };
-    } else {
-      focusedTile = null;
+      focusedItem = { key: screenKey(), kind: "tile", cell: tile.index };
+      return;
     }
+    const control = controlFromEvent(ev.target);
+    if (control) {
+      focusedItem = { key: screenKey(), kind: "control", id: control.id };
+      return;
+    }
+    focusedItem = null;
   };
   const onFocusOut = (ev: FocusEvent) => {
-    const tile = tileFromEvent(ev.target);
-    if (!tile) return;
-    if (ev.relatedTarget instanceof Element) focusedTile = null;
+    if (focusedItem && ev.relatedTarget instanceof Element) focusedItem = null;
   };
 
   root.addEventListener("pointerdown", onPointerDown);
@@ -244,6 +286,7 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
   document.addEventListener("touchend", onTouchEnd);
   document.addEventListener("touchcancel", onTouchCancel);
   root.addEventListener("keydown", onKeyDown);
+  root.addEventListener("click", onClick);
   root.addEventListener("focusin", onFocusIn);
   root.addEventListener("focusout", onFocusOut);
 
@@ -340,21 +383,34 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
     return Array.prototype.indexOf.call(parent.children, el);
   }
 
-  /** Restores focus to the same tile after a same-key Game rebuild; a
-   *  different screen/round or a focus moved elsewhere gets normal browser
-   *  focus behaviour. */
+  /** Restores focus to the same tile or control after a same-key Game
+   *  rebuild; a different screen/round, a focus moved elsewhere, or a target
+   *  that is gone or unavailable in the new state gets normal browser focus
+   *  behaviour. */
   function restoreFocus(board: HTMLElement): void {
-    if (!focusedTile) return;
-    if (store.phase !== "playing" || focusedTile.key !== screenKey()) {
-      focusedTile = null;
+    if (!focusedItem) return;
+    const item = focusedItem;
+    if (store.phase !== "playing" || item.key !== screenKey()) {
+      focusedItem = null;
       return;
     }
     const active = document.activeElement;
     const detached =
       active === null || active === document.body || active === document.documentElement || active === root;
     if (!detached) return;
-    const tile = board.children[focusedTile.cell];
-    if (tile instanceof HTMLButtonElement) tile.focus();
+    let target: HTMLElement | null = null;
+    if (item.kind === "tile") {
+      const tile = board.children[item.cell];
+      if (tile instanceof HTMLButtonElement) target = tile;
+    } else {
+      const control = root.querySelector<HTMLElement>(`#${item.id}`);
+      if (control instanceof HTMLButtonElement && !control.disabled) target = control;
+    }
+    if (target) {
+      target.focus();
+      return;
+    }
+    focusedItem = null;
   }
 
   /** Paints the active trace onto the live DOM: `.sel` and `aria-pressed`
@@ -381,6 +437,8 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
         el.textContent = TRACE_HINT;
       }
     }
+    const submit = root.querySelector<HTMLButtonElement>("#submit-word-btn");
+    if (submit) submit.disabled = trace.length === 0;
     if (board && board !== paintedBoard) {
       paintedBoard = board;
       restoreFocus(board);
@@ -403,6 +461,7 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
       document.removeEventListener("touchend", onTouchEnd);
       document.removeEventListener("touchcancel", onTouchCancel);
       root.removeEventListener("keydown", onKeyDown);
+      root.removeEventListener("click", onClick);
       root.removeEventListener("focusin", onFocusIn);
       root.removeEventListener("focusout", onFocusOut);
     },
@@ -413,3 +472,7 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
 function pointerKind(ev: PointerEvent): PointerKind {
   return ev.pointerType === "touch" || ev.pointerType === "pen" ? ev.pointerType : "mouse";
 }
+
+/** What a same-key Game rebuild remembers: a board tile by stable index or
+ *  a Game control by stable id, scoped to the screen key it was focused on. */
+type FocusedItem = { key: string; kind: "tile"; cell: number } | { key: string; kind: "control"; id: string };
