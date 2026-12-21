@@ -57,7 +57,7 @@ The binding strings from the #50 copy pass, as a sample of the voice:
 | Solo leave                | `Spiel beenden`                                                   |
 | Create button             | `Raum erstellen`                                                  |
 | Player count              | `N von 8 verbunden`                                               |
-| Trace hint                | `Wische über die Felder, um ein Wort zu bilden.`                  |
+| Trace hint                | `Wische oder wähle Felder, um ein Wort zu bilden.`                |
 | Spectator note            | `Du schaust zu. Ab der nächsten Runde bist du dabei.`             |
 | Intermission scoring note | `Es zählt das Gesamtergebnis der Sitzung.`                        |
 | Pause hint                | `Der Gastgeber startet die nächste Runde.`                        |
@@ -72,13 +72,14 @@ The game-screen review added recovery guidance to the two shared word
 validation errors, replaced the placeholder dash in the empty found-word list
 with plain German, and taught touch players what the rotation control does:
 
-| String                    | Copy                                                                          |
-| ------------------------- | ----------------------------------------------------------------------------- |
-| Invalid-word error        | `Kein gültiges Wort. Versuche es mit einem anderen.`                          |
-| Duplicate-word error      | `Das Wort hast du schon. Versuche es mit einem anderen.`                      |
-| Empty `Deine Wörter` list | `Noch keine Wörter.`                                                          |
-| Spielanleitung rotation   | `Mit dem Pfeil unter dem Spielfeld drehst du das Spielfeld in 90°-Schritten.` |
-| Submit current word       | `Wort einreichen`                                                             |
+| String                    | Copy                                                                                                                                                                                                                   |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Invalid-word error        | `Kein gültiges Wort. Versuche es mit einem anderen.`                                                                                                                                                                   |
+| Duplicate-word error      | `Das Wort hast du schon. Versuche es mit einem anderen.`                                                                                                                                                               |
+| Empty `Deine Wörter` list | `Noch keine Wörter.`                                                                                                                                                                                                   |
+| Spielanleitung rotation   | `Mit dem Pfeil unter dem Spielfeld drehst du das Spielfeld in 90°-Schritten.`                                                                                                                                          |
+| Submit current word       | `Wort einreichen`                                                                                                                                                                                                      |
+| Keyboard instructions     | `Wähle Felder mit Tab oder den Pfeiltasten und füge sie mit Eingabetaste oder Leertaste hinzu. Mit Rücktaste entfernst du das letzte Feld, mit Escape die ganze Auswahl und mit Wort einreichen gibst du das Wort ab.` |
 
 ## Related
 

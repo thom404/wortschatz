@@ -2,7 +2,8 @@
 - 'timer /Verbleibende Zeit: 1:\d+/'
 - text: /\d+ P/
 - heading "Spielfeld" [level=2]
-- text: Wische über die Felder, um ein Wort zu bilden.
+- text: Wische oder wähle Felder, um ein Wort zu bilden.
+- paragraph: Wähle Felder mit Tab oder den Pfeiltasten und füge sie mit Eingabetaste oder Leertaste hinzu. Mit Rücktaste entfernst du das letzte Feld, mit Escape die ganze Auswahl und mit Wort einreichen gibst du das Wort ab.
 - group "Spielfeld":
     - button "sch, 7 Punkte"
     - button "e, 1 Punkt"
@@ -20,7 +21,7 @@
     - button "o, 2 Punkte"
     - button "m, 3 Punkte"
     - button "en, 2 Punkte"
-- button "Wort einreichen"
+- button "Wort einreichen" [disabled]
 - button "Spielfeld um 90° drehen"
 - heading "Deine Wörter" [level=2]
 - list:

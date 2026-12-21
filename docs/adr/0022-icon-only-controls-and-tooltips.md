@@ -98,4 +98,6 @@ unconditional. Icon-only controls keep their one-string accessible name and
 tooltip rule (§3); no touch labels or tap-tooltips are added. Because touch
 users have no hover to explain the rotation control, the Spielanleitung gains
 one sentence: `Mit dem Pfeil unter dem Spielfeld drehst du das Spielfeld in
-90°-Schritten.`
+90°-Schritten.` Playable tiles are native controls with the existing
+letters-plus-points accessible name and drop their native `title` (#344);
+static intermission and spectator tiles keep it.

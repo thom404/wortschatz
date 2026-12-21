@@ -136,9 +136,12 @@ identity, board rotation, drag semantics and every screenshot are unchanged.
 
 `game-drag.ts` is the single board-input owner for both pointer/touch drag and
 keyboard selection. Beyond the drag listeners, hit margin, trace painting and
-submit decision it owns tile keydown handling (Enter/Space append, Backspace/
-Escape remove last, arrow focus movement), pointer-click suppression, the
-`Wort einreichen` submission path and same-key Game rebuild focus restoration.
-The screens still only render board markup, wire their own rotation/leave/submit
-controls and ask the module to paint; the Gesture remains drag-only and
-keyboard selection lives in `ViewState`.
+submit decision it owns tile keydown and click handling: Enter/Space or an
+AT-synthesized tile click appends, Backspace removes the last tile, Escape
+clears the whole trace, arrows move focus, pointer/touch-originated clicks are
+suppressed, the `Wort einreichen` control is enabled only for a non-empty trace,
+and same-key Game rebuilds restore focus to the same tile. The screens still
+only render board markup (including the hidden keyboard instructions described
+by the board group), wire their own rotation/leave/submit controls and ask the
+module to paint; the Gesture remains drag-only and keyboard selection lives in
+`ViewState`.
