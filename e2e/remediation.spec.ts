@@ -4,6 +4,7 @@ import {
   intermissionSnapshot,
   lobbySnapshot,
   playingSnapshot,
+  roundStarted,
   seat,
   wordAccepted,
 } from "../packages/client/tests/fixtures.js";
@@ -116,6 +117,45 @@ test("board keyboard formation, editing, submission and focus restoration", asyn
     player: seat({ seatId: 2, nickname: "Ben" }),
   });
   await expect(page.locator("#board .tile").nth(2)).toBeFocused();
+});
+
+test("restores focus to the same board tile or control across same-key rebuilds", async ({ page }) => {
+  const wire = await openScene(page, { viewport: DESKTOP, skin: "standard", scene: gameScene() });
+  const tiles = page.locator("#board .tile");
+
+  // An invalid-word error is a same-key structural rebuild too.
+  await tiles.nth(2).focus();
+  wire.send({ type: "error", code: "invalid-word" });
+  await expect(page.locator("#notice-error")).toHaveText(
+    "Kein gültiges Wort. Versuche es mit einem anderen."
+  );
+  await expect(tiles.nth(2)).toBeFocused();
+
+  await page.locator("#board-rotation").focus();
+  wire.send({ type: "player-joined", player: seat({ seatId: 2, nickname: "Ben" }) });
+  await expect(page.locator("#board-rotation")).toBeFocused();
+
+  await page.locator("#leave-btn").focus();
+  wire.send({ type: "error", code: "word-duplicate" });
+  await expect(page.locator("#leave-btn")).toBeFocused();
+
+  // A live trace keeps Wort einreichen enabled across the error rebuild, so
+  // its focus survives alongside the selection.
+  await tiles.nth(0).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#trace")).toHaveText("ha");
+  await page.locator("#submit-word-btn").focus();
+  wire.send({ type: "error", code: "invalid-word" });
+  await expect(page.locator("#submit-word-btn")).toBeEnabled();
+  await expect(page.locator("#submit-word-btn")).toBeFocused();
+  await expect(page.locator("#trace")).toHaveText("ha");
+
+  // A new round is a different screen and gets normal focus behaviour.
+  wire.send(roundStarted(BOARD_DRAG, 2, FIXED_NOW + 100_000));
+  await expect(page.locator("#screen h1")).toHaveText("Runde 2");
+  await expect(page.locator("#submit-word-btn")).not.toBeFocused();
 });
 
 test("zoom is allowed and the board reflows at 320 px with 200% text", async ({ page }) => {
