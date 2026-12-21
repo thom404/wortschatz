@@ -21,7 +21,7 @@
     - button "m, 3 Punkte"
     - button "en, 2 Punkte"
 - button "Wort einreichen"
-- button /Spielfeld um \d+° drehen/
+- button "Spielfeld um 90° drehen"
 - heading "Deine Wörter" [level=2]
 - list:
     - listitem: Noch keine Wörter.
