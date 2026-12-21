@@ -20,11 +20,11 @@ import type { ViewState } from "./view-state.js";
  * its rotation/leave/submit controls and asks this handle to paint after a
  * rebuild or a rotation.
  *
- * The drag/trace rules live in the pure `gesture` module (#120) and the
- * keyboard adjacency rules in `board-trace`; this wiring turns each event
- * into normalized input, feeds it to the rules and paints or submits what
- * the rules decide. The Gesture stays drag-only; keyboard selection lives in
- * `ViewState` beside it.
+ * The drag/trace rules live in the pure `gesture` module (#120), which consumes
+ * the shared 8-way adjacency and no-reuse rules in `board-trace`; this wiring
+ * turns each event into normalized input, feeds it to the rules and paints or
+ * submits what the rules decide. The Gesture stays drag-only; keyboard
+ * selection lives in `ViewState` beside it.
  *
  * One gesture, both streams (this supersedes the #19 "pointer events carry
  * touch; touch handlers no-op once a pointer drag is live" decision): a
