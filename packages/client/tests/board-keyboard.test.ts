@@ -188,7 +188,7 @@ describe("board keyboard and screen-reader interaction (#344)", () => {
     expect(traceText()).toBe(COPY.game.traceHint);
   });
 
-  it("restores focus to the same tile across a same-key rebuild but not on a new round", () => {
+  it("restores focus to the same tile across a same-key rebuild including an error, but not on a new round", () => {
     driveToRoundOne(app!);
     const before = tileEls(app!.root);
     before[2]!.focus();
@@ -198,9 +198,91 @@ describe("board keyboard and screen-reader interaction (#344)", () => {
     const after = tileEls(app!.root);
     expect(document.activeElement).toBe(after[2]);
 
+    // An error is a structural same-key rebuild too: the tile keeps focus.
+    app!.conn().feed({ type: "error", code: "invalid-word" });
+    const afterError = tileEls(app!.root);
+    expect(document.activeElement).toBe(afterError[2]);
+    expect(app!.root.querySelector("#notice-error")!.textContent).toBe(COPY.errors.invalidWord);
+
     app!.conn().feed(roundStarted(BOARD, 2));
     const nextRound = tileEls(app!.root);
     expect(document.activeElement).not.toBe(nextRound[2]);
+  });
+
+  it("restores focus to Game controls across same-key rebuilds and drops it on a new round", () => {
+    driveToRoundOne(app!);
+    // A trace makes Wort einreichen focusable; an error afterwards rebuilds
+    // the screen while preserving the trace.
+    press(tileEls(app!.root)[0]!, "Enter");
+    const submit = app!.root.querySelector<HTMLButtonElement>("#submit-word-btn")!;
+    expect(submit.disabled).toBe(false);
+    submit.focus();
+    app!.conn().feed({ type: "error", code: "invalid-word" });
+    const nextSubmit = app!.root.querySelector<HTMLButtonElement>("#submit-word-btn")!;
+    expect(nextSubmit).not.toBe(submit);
+    expect(nextSubmit.disabled).toBe(false);
+    expect(document.activeElement).toBe(nextSubmit);
+    expect(traceText()).toBe("H");
+
+    const rotation = app!.root.querySelector<HTMLButtonElement>("#board-rotation")!;
+    rotation.focus();
+    app!.conn().feed(playerJoined(2, "Ben"));
+    const nextRotation = app!.root.querySelector<HTMLButtonElement>("#board-rotation")!;
+    expect(nextRotation).not.toBe(rotation);
+    expect(document.activeElement).toBe(nextRotation);
+
+    const leave = app!.root.querySelector<HTMLButtonElement>("#leave-btn")!;
+    leave.focus();
+    app!.conn().feed({ type: "error", code: "word-duplicate" });
+    const nextLeave = app!.root.querySelector<HTMLButtonElement>("#leave-btn")!;
+    expect(nextLeave).not.toBe(leave);
+    expect(document.activeElement).toBe(nextLeave);
+
+    nextRotation.focus();
+    app!.conn().feed(roundStarted(BOARD, 2));
+    const nextRoundRotation = app!.root.querySelector<HTMLButtonElement>("#board-rotation")!;
+    expect(document.activeElement).not.toBe(nextRoundRotation);
+  });
+
+  it("does not restore focus outside Game controls or controls gone in the new state", () => {
+    driveToRoundOne(app!);
+    const screen = app!.root.querySelector<HTMLElement>("#screen")!;
+    const rotation = app!.root.querySelector<HTMLButtonElement>("#board-rotation")!;
+    rotation.focus();
+    // Focus moved to an element outside the board/controls: forget the
+    // previous target, so the rebuild leaves normal focus behaviour.
+    const other = document.createElement("button");
+    other.type = "button";
+    screen.append(other);
+    other.focus();
+    app!.conn().feed(playerJoined(2, "Ben"));
+    expect(document.activeElement).not.toBe(app!.root.querySelector("#board-rotation"));
+
+    // A same-key rebuild into spectator mode removes the playable controls.
+    press(tileEls(app!.root)[0]!, "Enter");
+    const submit = app!.root.querySelector<HTMLButtonElement>("#submit-word-btn")!;
+    submit.focus();
+    app!.conn().feed(
+      playingSnapshot({
+        code: ROOM_CODE,
+        selfSeatId: 1,
+        nickname: "Lena",
+        role: "spectator",
+        board: BOARD,
+      })
+    );
+    expect(app!.root.querySelector("#submit-word-btn")).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("does not restore focus into a different screen even when a control id remains", () => {
+    driveToRoundOne(app!);
+    const leave = app!.root.querySelector<HTMLButtonElement>("#leave-btn")!;
+    leave.focus();
+    app!.conn().feed(roundEnded(1, NO_WORDS));
+    const intermissionLeave = app!.root.querySelector<HTMLButtonElement>("#leave-btn")!;
+    expect(intermissionLeave).not.toBe(leave);
+    expect(document.activeElement).not.toBe(intermissionLeave);
   });
 
   it("keeps intermission and spectator boards static with no playable controls", () => {
