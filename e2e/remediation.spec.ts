@@ -46,10 +46,16 @@ test("board keyboard formation, editing, submission and focus restoration", asyn
   const board = page.locator("#board");
   await expect(board).toHaveAttribute("role", "group");
   await expect(board).toHaveAttribute("aria-label", "Spielfeld");
+  await expect(board).toHaveAttribute("aria-describedby", "board-keyboard-help");
+  await expect(page.locator("#board-keyboard-help")).toHaveClass(/visually-hidden/);
+  await expect(page.locator("#board-keyboard-help")).toHaveText(
+    "Wähle Felder mit Tab oder den Pfeiltasten und füge sie mit Eingabetaste oder Leertaste hinzu. Mit Rücktaste entfernst du das letzte Feld, mit Escape die ganze Auswahl und mit Wort einreichen gibst du das Wort ab."
+  );
   const tiles = page.locator("#board .tile");
   await expect(tiles).toHaveCount(16);
   for (const tile of await tiles.all()) {
     await expect(tile).toHaveJSProperty("tagName", "BUTTON");
+    expect(await tile.getAttribute("title")).toBeNull();
   }
   await expect(page.locator("#countdown")).toHaveAttribute("role", "timer");
   await expect(page.locator("#countdown")).toHaveAttribute("aria-label", "Verbleibende Zeit: 1:40");
@@ -58,12 +64,14 @@ test("board keyboard formation, editing, submission and focus restoration", asyn
     "Punkte in dieser Runde: 0 Punkte"
   );
   await expect(page.locator("#found .chip.none")).toHaveText("Noch keine Wörter.");
+  await expect(page.locator("#submit-word-btn")).toBeDisabled();
 
   // Enter appends h; Space appends the adjacent a; Enter appends u.
   await tiles.nth(0).focus();
   await page.keyboard.press("Enter");
   await expect(tiles.nth(0)).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#trace")).toHaveText("h");
+  await expect(page.locator("#submit-word-btn")).toBeEnabled();
   await page.keyboard.press("ArrowRight");
   await expect(tiles.nth(1)).toBeFocused();
   await page.keyboard.press("Space");
@@ -71,16 +79,26 @@ test("board keyboard formation, editing, submission and focus restoration", asyn
   await tiles.nth(2).press("Enter");
   await expect(page.locator("#trace")).toHaveText("hau");
 
-  // Backspace and Escape remove the last tile; the selection is not colour-only.
+  // Backspace removes only the last tile; Escape clears the whole trace.
   await tiles.nth(2).press("Backspace");
   await expect(page.locator("#trace")).toHaveText("ha");
   await expect(tiles.nth(2)).toHaveAttribute("aria-pressed", "false");
-  await page.keyboard.press("Enter");
-  await expect(page.locator("#trace")).toHaveText("hau");
+  await expect(tiles.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#trace")).toHaveText("Wische oder wähle Felder, um ein Wort zu bilden.");
+  await expect(page.locator("#submit-word-btn")).toBeDisabled();
+  await expect(tiles.nth(0)).toHaveAttribute("aria-pressed", "false");
+  await expect(tiles.nth(1)).toHaveAttribute("aria-pressed", "false");
 
-  // A click-driven activation on a tile changes neither trace nor submission.
-  const sentBefore = wire.received.length;
+  // AT-synthesized click activation builds the trace; a pointer-originated
+  // click (detail 1) changes nothing.
+  await tiles.nth(0).evaluate((el) => (el as HTMLButtonElement).click());
+  await tiles.nth(1).evaluate((el) => (el as HTMLButtonElement).click());
   await tiles.nth(2).evaluate((el) => (el as HTMLButtonElement).click());
+  await expect(page.locator("#trace")).toHaveText("hau");
+  await expect(page.locator("#submit-word-btn")).toBeEnabled();
+  const sentBefore = wire.received.length;
+  await tiles.nth(3).dispatchEvent("click", { detail: 1 });
   await expect(page.locator("#trace")).toHaveText("hau");
   expect(wire.received.slice(sentBefore)).toEqual([]);
 
@@ -88,7 +106,8 @@ test("board keyboard formation, editing, submission and focus restoration", asyn
   await expect
     .poll(() => wire.received.find((m) => m.type === "submit-word"))
     .toMatchObject({ type: "submit-word", word: "hau" });
-  await expect(page.locator("#trace")).toHaveText("Wische über die Felder, um ein Wort zu bilden.");
+  await expect(page.locator("#trace")).toHaveText("Wische oder wähle Felder, um ein Wort zu bilden.");
+  await expect(page.locator("#submit-word-btn")).toBeDisabled();
 
   // A same-key structural rebuild keeps focus on the same tile.
   await tiles.nth(2).focus();

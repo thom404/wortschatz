@@ -100,7 +100,9 @@ export const COPY = {
     words: "Deine Wörter",
     points: "Punkte",
     rotate: "Spielfeld um 90° drehen",
-    traceHint: "Wische über die Felder, um ein Wort zu bilden.",
+    traceHint: "Wische oder wähle Felder, um ein Wort zu bilden.",
+    keyboardHelp:
+      "Wähle Felder mit Tab oder den Pfeiltasten und füge sie mit Eingabetaste oder Leertaste hinzu. Mit Rücktaste entfernst du das letzte Feld, mit Escape die ganze Auswahl und mit Wort einreichen gibst du das Wort ab.",
     submit: "Wort einreichen",
     noWords: "Noch keine Wörter.",
     countdownLabel: (digits: string) => `Verbleibende Zeit: ${digits}`,

@@ -261,3 +261,11 @@ pinch-zoom`: one-finger drag stays exclusive to word formation while pinch
     value `min(0.6rem, 0.18 × cell)`, where the cell is the rendered grid cell.
     At 100% text the values match the former baseline, they never read tile
     contents, and they cap cleanly at 200% root text.
+32. **Playable board semantics (#344).** The shared board presentation keeps
+    one visual/point path and one playable/static semantic branch: playable
+    tiles are native buttons inside the named `Spielfeld` group with the
+    existing letters-plus-points label and no native `title`, while
+    intermission and spectator tiles stay static elements carrying the points
+    hover title. The playable group describes itself with visually hidden
+    keyboard instructions; selection adds `aria-pressed` and an inset
+    non-colour cue beside the accent fill without changing the shared layout.

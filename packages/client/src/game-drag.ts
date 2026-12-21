@@ -40,7 +40,7 @@ import type { ViewState } from "./view-state.js";
  */
 
 /** The one sentence the drag surface shows between words. */
-export const TRACE_HINT = "Wische über die Felder, um ein Wort zu bilden.";
+export const TRACE_HINT = "Wische oder wähle Felder, um ein Wort zu bilden.";
 
 /** The shell-facing handle Game uses; the listeners themselves stay
  *  app-lifetime. `setHitMargin` takes the gap Game measured after a render,
@@ -171,9 +171,9 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
   };
 
   /** Keyboard operation on the focused tile: Enter/Space append, Backspace
-   *  or Escape removes the last tile, arrows move focus without replacing
-   *  Tab. Keyboard activation is handled on keydown rather than click, so a
-   *  pointer click on a tile can never trigger the keyboard append path. */
+   *  removes the last tile, Escape clears the whole trace, arrows move focus
+   *  without replacing Tab. Keyboard activation is handled on keydown, so
+   *  keyboard activation itself never needs pointer-click suppression. */
   const onKeyDown = (ev: KeyboardEvent) => {
     if (!mayBegin()) return;
     const target = ev.target;
@@ -215,8 +215,30 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
     if (ev.key === "Backspace" || ev.key === "Escape") {
       if (view.gesture || view.keyboardTrace.length === 0) return;
       ev.preventDefault();
-      if (view.removeLastKeyboardTile()) paint();
+      if (ev.key === "Backspace") view.removeLastKeyboardTile();
+      else view.clearKeyboardTrace();
+      paint();
     }
+  };
+
+  /** Pointer and touch clicks carry a click count (and may carry a
+   *  pointerType); keyboard, `.click()` and AT-synthesized activation carry
+   *  detail 0. Only pointer/touch-originated clicks are suppressed. */
+  const isPointerClick = (ev: MouseEvent): boolean => {
+    const pointerType = (ev as MouseEvent & { pointerType?: string }).pointerType;
+    return ev.detail > 0 || (pointerType !== undefined && pointerType !== "");
+  };
+
+  /** Assistive-technology and programmatic click activation on a playable
+   *  tile appends through the same trace rules as Enter/Space; pointer/touch
+   *  clicks are suppressed so a drag or tap never also feeds this path. */
+  const onClick = (ev: MouseEvent) => {
+    if (!mayBegin() || view.gesture) return;
+    if (isPointerClick(ev)) return;
+    const tile = tileFromEvent(ev.target);
+    if (!tile || !(tile.el instanceof HTMLButtonElement)) return;
+    ev.preventDefault();
+    if (view.appendKeyboardTile(tile.index)) paint();
   };
 
   /** Records the focused tile so a same-key Game rebuild can return focus to
@@ -244,6 +266,7 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
   document.addEventListener("touchend", onTouchEnd);
   document.addEventListener("touchcancel", onTouchCancel);
   root.addEventListener("keydown", onKeyDown);
+  root.addEventListener("click", onClick);
   root.addEventListener("focusin", onFocusIn);
   root.addEventListener("focusout", onFocusOut);
 
@@ -381,6 +404,8 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
         el.textContent = TRACE_HINT;
       }
     }
+    const submit = root.querySelector<HTMLButtonElement>("#submit-word-btn");
+    if (submit) submit.disabled = trace.length === 0;
     if (board && board !== paintedBoard) {
       paintedBoard = board;
       restoreFocus(board);
@@ -403,6 +428,7 @@ export function createGameDrag(opts: GameDragOptions): GameDrag {
       document.removeEventListener("touchend", onTouchEnd);
       document.removeEventListener("touchcancel", onTouchCancel);
       root.removeEventListener("keydown", onKeyDown);
+      root.removeEventListener("click", onClick);
       root.removeEventListener("focusin", onFocusIn);
       root.removeEventListener("focusout", onFocusOut);
     },

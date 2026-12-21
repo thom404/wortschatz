@@ -438,7 +438,7 @@ describe("mountable app", () => {
       expect(app!.conn().sent().at(-1)).toEqual({ type: "submit-word", word: "HT", reqId: 3 });
     });
 
-    it("shows each tile's points where the index used to be, with German labels and a hover title", () => {
+    it("shows each tile's points where the index used to be, with German labels and no title on playable buttons", () => {
       driveToRoundOne(app!);
       // Two digrams, differing either/or, equal either/or and plain letters,
       // plus fillers — every value rule on one board (#142).
@@ -485,12 +485,13 @@ describe("mountable app", () => {
       expect(app!.root.querySelector("#board .idx")).toBeNull();
 
       // The visible number is decorative: the tile's label carries the whole
-      // announcement, and the same points phrase is the hover title.
+      // announcement, and playable buttons drop the native title so points
+      // are not announced twice.
       expect(tiles[0]!.getAttribute("aria-label")).toBe("sch, 7 Punkte");
-      expect(tiles[0]!.getAttribute("title")).toBe("7 Punkte");
+      expect(tiles[0]!.hasAttribute("title")).toBe(false);
       expect(tiles[0]!.querySelector(".pts")!.getAttribute("aria-hidden")).toBe("true");
       expect(tiles[6]!.getAttribute("aria-label")).toBe("e, 1 Punkt");
-      expect(tiles[6]!.getAttribute("title")).toBe("1 Punkt");
+      expect(tiles[6]!.hasAttribute("title")).toBe(false);
       // Either/or pairs read in letter order; equal values collapse.
       expect(tiles[3]!.getAttribute("aria-label")).toBe("e/ä, 1 oder 6 Punkte");
       expect(tiles[4]!.getAttribute("aria-label")).toBe("o/u, 2 oder 1 Punkte");
