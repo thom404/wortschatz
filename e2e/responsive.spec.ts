@@ -85,6 +85,30 @@ for (const scenario of CANONICAL_SCENARIOS) {
 }
 
 /**
+ * The #346 zoom/reflow audit: every canonical scenario is opened at the
+ * narrowest viewport with root text at 200%, in both skins, and neither the
+ * document nor the body may overflow horizontally.
+ */
+for (const scenario of CANONICAL_SCENARIOS) {
+  for (const skin of scenario.skins) {
+    test(`${scenario.id} · ${skin} · 320×640 at 200% text · no horizontal overflow`, async ({ page }) => {
+      await runScenario(page, scenario, { viewport: { width: 320, height: 640 }, skin });
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "200%";
+      });
+
+      const overflow = await page.evaluate(() => ({
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth,
+        viewport: window.innerWidth,
+      }));
+      expect(overflow.document, "document scrollWidth at 200% text").toBeLessThanOrEqual(overflow.viewport);
+      expect(overflow.body, "body scrollWidth at 200% text").toBeLessThanOrEqual(overflow.viewport);
+    });
+  }
+}
+
+/**
  * The board is the drag surface, so it must be fully on screen at the two
  * viewports the acceptance criteria name — the desktop dashboard and the
  * large phone — without scrolling.

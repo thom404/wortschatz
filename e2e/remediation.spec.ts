@@ -294,7 +294,7 @@ test("restores focus to the same board tile or control across same-key rebuilds"
 
 test("zoom is allowed and the board reflows at 320 px with 200% text", async ({ page }) => {
   const wire = await openScene(page, {
-    viewport: PHONE_SMALL,
+    viewport: { width: 320, height: 640 },
     skin: "standard",
     scene: gameScene(BOARD_DRAG, "Thomas-Maximilian-Anna-Sophie"),
   });
