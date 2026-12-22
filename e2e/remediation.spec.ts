@@ -9,7 +9,16 @@ import {
   wordAccepted,
 } from "../packages/client/tests/fixtures.js";
 import { BOARD_DRAG } from "./scenarios.js";
-import { DESKTOP, FIXED_NOW, PHONE_SMALL, expect, openPage, openScene, test } from "./support.js";
+import {
+  DESKTOP,
+  FIXED_NOW,
+  PHONE_SMALL,
+  expect,
+  openPage,
+  openScene,
+  test,
+  type SkinId,
+} from "./support.js";
 
 /**
  * The game-screen interface remediation (#351): keyboard and screen-reader
@@ -39,6 +48,105 @@ async function overflowWidth(page: Page): Promise<{ document: number; viewport: 
     document: document.documentElement.scrollWidth,
     viewport: window.innerWidth,
   }));
+}
+
+type Rgba = [number, number, number, number];
+
+function parseColor(value: string): Rgba {
+  const trimmed = value.trim();
+  if (trimmed.startsWith("#")) {
+    let hex = trimmed.slice(1);
+    if (hex.length === 3 || hex.length === 4) {
+      hex = [...hex].map((c) => c + c).join("");
+    }
+    return [
+      Number.parseInt(hex.slice(0, 2), 16),
+      Number.parseInt(hex.slice(2, 4), 16),
+      Number.parseInt(hex.slice(4, 6), 16),
+      hex.length === 8 ? Number.parseInt(hex.slice(6, 8), 16) / 255 : 1,
+    ];
+  }
+  const match = trimmed.match(/rgba?\(([^)]+)\)/);
+  const parts = (match?.[1] ?? "0,0,0,1").split(",").map((n) => Number.parseFloat(n.trim()));
+  return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0, parts[3] ?? 1];
+}
+
+function blendColor(fg: Rgba, bg: Rgba): Rgba {
+  const alpha = fg[3];
+  return [
+    fg[0] * alpha + bg[0] * (1 - alpha),
+    fg[1] * alpha + bg[1] * (1 - alpha),
+    fg[2] * alpha + bg[2] * (1 - alpha),
+    1,
+  ];
+}
+
+function luminance(rgb: Rgba): number {
+  const [r, g, b] = rgb.slice(0, 3).map((channel) => {
+    const s = channel / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(a: Rgba, b: Rgba): number {
+  const [l1, l2] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (l1 + 0.05) / (l2 + 0.05);
+}
+
+function rgbString(color: Rgba): string {
+  return `rgb(${color[0]}, ${color[1]}, ${color[2]})`;
+}
+
+const FOCUS_RING_RGB: Record<SkinId, string> = {
+  standard: "rgb(37, 99, 235)",
+  arcade: "rgb(34, 211, 238)",
+};
+
+async function tabTo(page: Page, selector: string): Promise<void> {
+  for (let step = 0; step < 100; step += 1) {
+    await page.keyboard.press("Tab");
+    const focused = await page.evaluate((sel) => document.activeElement?.matches(sel) ?? false, selector);
+    if (focused) return;
+  }
+  throw new Error(`Tab never reached ${selector}`);
+}
+
+async function expectFocusRing(page: Page, selector: string, skin: SkinId): Promise<void> {
+  const focus = await page.evaluate((sel) => {
+    const element = document.querySelector<HTMLElement>(sel);
+    if (!element) throw new Error(`missing ${sel}`);
+    if (document.activeElement !== element) throw new Error(`${sel} does not have focus`);
+    const style = getComputedStyle(element);
+    let ancestor = element.parentElement;
+    let surface = "";
+    while (ancestor && !surface) {
+      const bg = getComputedStyle(ancestor).backgroundColor;
+      if (bg && bg !== "transparent" && bg !== "rgba(0, 0, 0, 0)") {
+        const alpha = bg.startsWith("rgba(") ? Number.parseFloat(bg.slice(bg.lastIndexOf(",") + 1, -1)) : 1;
+        if (alpha > 0) surface = bg;
+      }
+      ancestor = ancestor.parentElement;
+    }
+    return {
+      focusVisible: element.matches(":focus-visible"),
+      width: style.outlineWidth,
+      style: style.outlineStyle,
+      color: style.outlineColor,
+      offset: style.outlineOffset,
+      surface,
+    };
+  }, selector);
+  expect(focus.focusVisible, `${selector} matches :focus-visible`).toBe(true);
+  expect(focus.width, `${selector} outline width`).toBe("3px");
+  expect(focus.style, `${selector} outline style`).toBe("solid");
+  expect(focus.offset, `${selector} outline offset`).toBe("0px");
+  expect(focus.color, `${selector} outline colour`).toBe(FOCUS_RING_RGB[skin]);
+  expect(focus.surface, `${selector} adjacent surface`).not.toBe("");
+  expect(
+    contrastRatio(parseColor(focus.color), parseColor(focus.surface)),
+    `${selector} focus ring contrast against ${focus.surface}`
+  ).toBeGreaterThanOrEqual(3);
 }
 
 test("board keyboard formation, editing, submission and focus restoration", async ({ page }) => {
@@ -273,82 +381,137 @@ for (const skin of ["standard", "arcade"] as const) {
 for (const skin of ["standard", "arcade"] as const) {
   test(`shared token roles and focus ring contrast · ${skin}`, async ({ page }) => {
     await openPage(page, { viewport: DESKTOP, skin });
-    await page.keyboard.press("Tab");
-    const focus = await page.evaluate(() => {
-      const style = getComputedStyle(document.activeElement!);
-      return { width: style.outlineWidth, style: style.outlineStyle, color: style.outlineColor };
-    });
-    expect(focus.style).toBe("solid");
-    expect(focus.width).toBe("3px");
-
-    const result = await page.evaluate(() => {
+    const tokens = await page.evaluate(() => {
       const style = getComputedStyle(document.body);
       const token = (name: string) => style.getPropertyValue(name).trim();
-      const parse = (value: string): [number, number, number, number] => {
-        if (value.startsWith("#")) {
-          let hex = value.slice(1);
-          if (hex.length === 3 || hex.length === 4) {
-            hex = [...hex].map((c) => c + c).join("");
-          }
-          return [
-            Number.parseInt(hex.slice(0, 2), 16),
-            Number.parseInt(hex.slice(2, 4), 16),
-            Number.parseInt(hex.slice(4, 6), 16),
-            hex.length === 8 ? Number.parseInt(hex.slice(6, 8), 16) / 255 : 1,
-          ];
-        }
-        const m = value.match(/rgba?\(([^)]+)\)/);
-        const parts = (m?.[1] ?? "0,0,0,1").split(",").map((n) => Number.parseFloat(n.trim()));
-        return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0, parts[3] ?? 1];
-      };
-      const blend = (fg: [number, number, number, number], bg: [number, number, number, number]) => {
-        const a = fg[3];
-        return [fg[0] * a + bg[0] * (1 - a), fg[1] * a + bg[1] * (1 - a), fg[2] * a + bg[2] * (1 - a), 1] as [
-          number,
-          number,
-          number,
-          number,
-        ];
-      };
-      const lum = (rgb: [number, number, number, number]) => {
-        const [r, g, b] = rgb.slice(0, 3).map((c) => {
-          const s = c / 255;
-          return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-        }) as [number, number, number];
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      };
-      const contrast = (a: [number, number, number, number], b: [number, number, number, number]) => {
-        const [l1, l2] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
-        return (l1! + 0.05) / (l2! + 0.05);
-      };
-      const panel = parse(token("--panel"));
-      const surface = parse(token("--surface"));
-      const inset = parse(token("--panel-inset"));
-      const controlBorder = parse(token("--control-border"));
-      const focusRing = parse(token("--focus-ring"));
-      const soft = blend(parse(token("--accent-soft")), panel);
-      const softInk = parse(token("--accent-soft-ink"));
       return {
-        borderPanel: contrast(controlBorder, panel),
-        borderSurface: contrast(controlBorder, surface),
-        borderInset: contrast(controlBorder, inset),
-        focusPanel: contrast(focusRing, panel),
-        focusSurface: contrast(focusRing, surface),
-        softInk: contrast(softInk, soft),
+        panel: token("--panel"),
+        surface: token("--surface"),
+        inset: token("--panel-inset"),
+        controlBorder: token("--control-border"),
         focusRing: token("--focus-ring"),
-        glowAlpha: parse(token("--glow"))[3],
+        focusRingSpread: token("--focus-ring-spread"),
+        soft: token("--accent-soft"),
+        softInk: token("--accent-soft-ink"),
+        glow: token("--glow"),
       };
     });
-    expect(result.borderPanel).toBeGreaterThanOrEqual(3);
-    expect(result.borderSurface).toBeGreaterThanOrEqual(3);
-    expect(result.borderInset).toBeGreaterThanOrEqual(3);
-    expect(result.focusPanel).toBeGreaterThanOrEqual(3);
-    expect(result.focusSurface).toBeGreaterThanOrEqual(3);
-    expect(result.softInk).toBeGreaterThanOrEqual(4.5);
-    expect(result.focusRing.startsWith("#")).toBe(true);
-    expect(result.glowAlpha).toBeLessThan(1);
-    expect(result.glowAlpha).toBeGreaterThan(0);
-    expect(focus.color).toBe(skin === "standard" ? "rgb(37, 99, 235)" : "rgb(34, 211, 238)");
+    const panel = parseColor(tokens.panel);
+    const surface = parseColor(tokens.surface);
+    const inset = parseColor(tokens.inset);
+    const controlBorder = parseColor(tokens.controlBorder);
+    const focusRing = parseColor(tokens.focusRing);
+    const soft = blendColor(parseColor(tokens.soft), panel);
+    const softInk = parseColor(tokens.softInk);
+    expect(contrastRatio(controlBorder, panel), "control border on panel").toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(controlBorder, surface), "control border on surface").toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(controlBorder, inset), "control border on inset").toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(focusRing, panel), "focus ring on panel").toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(focusRing, surface), "focus ring on surface").toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(softInk, soft), "accent-soft ink on soft wash").toBeGreaterThanOrEqual(4.5);
+    expect(tokens.focusRing.startsWith("#")).toBe(true);
+    expect(tokens.focusRingSpread).toBe("3px");
+    expect(parseColor(tokens.glow)[3]).toBeLessThan(1);
+    expect(parseColor(tokens.glow)[3]).toBeGreaterThan(0);
+
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#create-btn")).toBeFocused();
+    await expectFocusRing(page, "#create-btn", skin);
+  });
+
+  test(`actually focused controls show the 3 px ring over their adjacent surface · ${skin}`, async ({
+    page,
+  }) => {
+    await openPage(page, { viewport: DESKTOP, skin });
+
+    // Primary button on Home, focused through Tab.
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#create-btn")).toBeFocused();
+    await expectFocusRing(page, "#create-btn", skin);
+
+    // Icon-only button and the keyboard-opened Menü panel.
+    await tabTo(page, "#menu-trigger");
+    await expect(page.locator("#menu-trigger")).toBeFocused();
+    await expectFocusRing(page, "#menu-trigger", skin);
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#menu-panel")).toBeFocused();
+    await expectFocusRing(page, "#menu-panel", skin);
+
+    // Disclosure toggle button, expanded sources link, menu link and select.
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#menu-panel .menu-toggle").first()).toBeFocused();
+    await expectFocusRing(page, "#menu-panel .menu-toggle", skin);
+    await tabTo(page, '#menu-panel .menu-toggle[aria-controls="menu-sources"]');
+    await page.keyboard.press("Enter");
+    await tabTo(page, "#menu-sources a");
+    await expect(page.locator("#menu-sources a")).toBeFocused();
+    await expectFocusRing(page, "#menu-sources a", skin);
+    await page.keyboard.press("Tab");
+    await expect(page.locator(".menu-link")).toBeFocused();
+    await expectFocusRing(page, ".menu-link", skin);
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#skin-select")).toBeFocused();
+    await expectFocusRing(page, "#skin-select", skin);
+
+    // Close the Menü, enter Create, and check its input and both buttons.
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#menu-trigger")).toBeFocused();
+    await page.locator("#create-btn").click();
+    await expect(page.locator("#mk-nick")).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#mk-nick")).toBeFocused();
+    await expectFocusRing(page, "#mk-nick", skin);
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#mk-btn")).toBeFocused();
+    await expectFocusRing(page, "#mk-btn", skin);
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#back-btn")).toBeFocused();
+    await expectFocusRing(page, "#back-btn", skin);
+  });
+
+  test(`game tile focus and the self-chip halo use the settled token roles · ${skin}`, async ({ page }) => {
+    await openScene(page, { viewport: DESKTOP, skin, scene: gameScene() });
+    await expect(page.locator("#board .tile")).toHaveCount(16);
+
+    await tabTo(page, "#board .tile");
+    await expect(page.locator("#board .tile").first()).toBeFocused();
+    await expectFocusRing(page, "#board .tile", skin);
+
+    const applied = await page.evaluate(() => {
+      const style = (selector: string) => getComputedStyle(document.querySelector(selector)!);
+      const probe = document.createElement("span");
+      probe.style.backgroundColor = "var(--glow)";
+      document.body.append(probe);
+      const glow = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return {
+        controlBorder: style("body").getPropertyValue("--control-border").trim(),
+        accentSoftInk: style("body").getPropertyValue("--accent-soft-ink").trim(),
+        haloSpread: style("body").getPropertyValue("--halo-spread").trim(),
+        tileBorder: style("#board .tile").borderTopColor,
+        leaveBorder: style("#leave-btn").borderTopColor,
+        rotationBorder: style("#board-rotation").borderTopColor,
+        hostColor: style("#players .badge.host").color,
+        hostBackground: style("#players .badge.host").backgroundColor,
+        panelColor: style(".panel.area-score").backgroundColor,
+        selfHalo: style("#players .chip.me").boxShadow,
+        glow,
+      };
+    });
+    const controlBorder = rgbString(parseColor(applied.controlBorder));
+    expect(applied.tileBorder).toBe(controlBorder);
+    expect(applied.leaveBorder).toBe(controlBorder);
+    expect(applied.rotationBorder).toBe(controlBorder);
+
+    const softInk = rgbString(parseColor(applied.accentSoftInk));
+    expect(applied.hostColor).toBe(softInk);
+    const softComposite = blendColor(parseColor(applied.hostBackground), parseColor(applied.panelColor));
+    expect(contrastRatio(parseColor(applied.hostColor), softComposite)).toBeGreaterThanOrEqual(4.5);
+
+    expect(applied.haloSpread).toBe("2px");
+    expect(parseColor(applied.glow)[3]).toBeLessThan(1);
+    expect(applied.selfHalo).toContain(applied.glow);
+    expect(applied.selfHalo).toContain("2px");
   });
 }
 

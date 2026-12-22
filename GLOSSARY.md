@@ -339,8 +339,9 @@ and score without an account. A lost token means a brand-new player.
 
 A user-facing visual design of the whole app: one CSS custom-property token
 block (palette, surface, decorative `--border`, functional `--control-border`,
-`--focus-ring`, `--accent-soft-ink`, the self-chip `--glow`, radius — plus a
-per-skin `--ping` low-time colour) consumed by every component, plus one
+`--focus-ring`, `--focus-ring-spread`, `--accent-soft-ink`, the self-chip
+`--glow`, radius — plus a per-skin `--ping` low-time colour) consumed by every
+component, plus one
 registry entry. Standard (light) is the default; Arcade (dark neon) is the
 second. The choice renders as `data-skin` on the root, can be switched from the
 **Menu** (ADR-0023), applies app-wide instantly, and persists in localStorage.
