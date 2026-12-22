@@ -287,6 +287,7 @@ describe("Menü entries (spec #194)", () => {
     const rules = bodyFor("menu-rules");
     expect(rules.hidden).toBe(false);
     expect(rules.textContent).toContain(COPY.menu.rulesIntro);
+    expect(rules.textContent).toContain(COPY.menu.rulesRotation);
     expect(rules.textContent).toContain(COPY.menu.rulesUmlauts);
     expect(rules.textContent).toContain(COPY.menu.rulesNextRound);
     expect(rules.textContent).toContain(COPY.menu.rulesSpectator);
