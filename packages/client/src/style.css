@@ -30,10 +30,10 @@
   --radius-tile: 8px;
   --radius-pill: 999px; /* chips */
   --radius-code: 4px;
-  --focus-ring: #2563eb; /* opaque 3 px focus outline */
+  --focus-ring: #2563eb; /* opaque focus outline colour */
+  --focus-ring-spread: 3px; /* focus outline width, flush to the control */
   --glow: rgba(37, 99, 235, 0.35); /* self-chip halo only */
   --halo-spread: 2px; /* self-chip halo */
-  /* The former translucent focus spread is gone: focus uses --focus-ring. */
 
   /* Spacing: one rhythm scale, never a second literal. The 320 px audit row
    * proves these values (and the chip padding below) fit without overflow. */
@@ -288,8 +288,8 @@ h2 {
   display: none;
 }
 .menu-panel:focus-visible {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline: var(--focus-ring-spread) solid var(--focus-ring);
+  outline-offset: 0;
 }
 /* One disclosure row per entry (ADR-0023): a full-width native button and
  * the in-place panel it controls. The empty pseudo-element is a chevron, so
@@ -745,14 +745,14 @@ button {
   font: inherit;
   cursor: pointer;
 }
-/* One opaque 3 px focus outline from --focus-ring across every interactive
+/* One opaque focus outline from --focus-ring across every interactive
  * control and link. The glow token stays a decorative self-chip halo. */
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 a:focus-visible {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline: var(--focus-ring-spread) solid var(--focus-ring);
+  outline-offset: 0;
 }
 button#leave-btn,
 button#home-btn,

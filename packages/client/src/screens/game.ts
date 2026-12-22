@@ -62,7 +62,7 @@ function timerHtml(ctx: ScreenContext): string {
   return `
     <div id="timer" class="timer area-timer${state.low ? " low" : ""}">
       <span id="countdown" class="timer-digits" role="timer" aria-label="${countdownLabel(digits)}">${digits}</span>
-      <span id="round-score" class="timer-score" aria-label="${roundScoreLabel(score)}">${score} P</span>
+      <span id="round-score" class="timer-score"><span class="timer-score-value" aria-hidden="true">${score} P</span><span class="timer-score-label visually-hidden">${roundScoreLabel(score)}</span></span>
     </div>`;
 }
 
@@ -94,8 +94,10 @@ function updateTimer(ctx: ScreenContext): void {
   }
   const score = ctx.root.querySelector<HTMLElement>("#round-score");
   if (score) {
-    score.textContent = `${ctx.store.selfRoundScore} P`;
-    score.setAttribute("aria-label", roundScoreLabel(ctx.store.selfRoundScore));
+    const value = score.querySelector<HTMLElement>(".timer-score-value");
+    if (value) value.textContent = `${ctx.store.selfRoundScore} P`;
+    const label = score.querySelector<HTMLElement>(".timer-score-label");
+    if (label) label.textContent = roundScoreLabel(ctx.store.selfRoundScore);
   }
 }
 

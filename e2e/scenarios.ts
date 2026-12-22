@@ -7,6 +7,7 @@ import {
   lobbySnapshot,
   playingSnapshot,
   seat,
+  wordAccepted,
   type PlayerInfo,
   type Scene,
 } from "../packages/client/tests/fixtures.js";
@@ -204,6 +205,8 @@ export interface ScreenshotScenario {
   scene: Scene;
   skins: readonly SkinId[];
   viewports: readonly Viewport[];
+  /** Root text scale for the row; defaults to the browser's 100%. */
+  textScale?: 100 | 200;
   /** Written but not enabled until the named issue lands. */
   fixme?: string;
   afterOpen?: (page: Page) => Promise<void>;
@@ -218,6 +221,11 @@ export async function runScenario(
   opts: { viewport: Viewport; skin: SkinId }
 ): Promise<void> {
   await openScene(page, { scene: scenario.scene, viewport: opts.viewport, skin: opts.skin });
+  if (scenario.textScale && scenario.textScale !== 100) {
+    await page.evaluate((scale) => {
+      document.documentElement.style.fontSize = `${scale}%`;
+    }, scenario.textScale);
+  }
   if (scenario.afterOpen) await scenario.afterOpen(page);
   await scenario.ready(page);
 }
@@ -434,6 +442,142 @@ const overflowChip: ScreenshotScenario = {
   },
 };
 
+/** Long-content chip matrix (#370): the server caps nicknames at 24
+ *  characters, and German word chips must wrap long compounds too. */
+const LONG_CHIP_VIEWPORTS: readonly Viewport[] = [PHONE_SMALL, { width: 320, height: 640 }];
+
+const LONG_NICKNAMES = [
+  "Maximilian-Alexander-Mai",
+  "Anne-Sophie-Hohensteiner",
+  "Friedrich-Wilhelm-Rother",
+  "Charlotte-Maria-Bergmann",
+] as const;
+
+const LONG_WORDS = ["donaudampfschifffahrtsgesellschaft", "rechtsschutzversicherungsgesellschaften"] as const;
+
+const LONG_LOBBY_PLAYERS: PlayerInfo[] = [
+  seat({ seatId: 1, nickname: LONG_NICKNAMES[0] }),
+  seat({ seatId: 2, nickname: LONG_NICKNAMES[1] }),
+  seat({ seatId: 3, nickname: LONG_NICKNAMES[2], connected: false }),
+  seat({ seatId: 4, nickname: LONG_NICKNAMES[3] }),
+];
+
+const LONG_ROOM_PLAYERS: PlayerInfo[] = [
+  seat({ seatId: 1, nickname: LONG_NICKNAMES[0], cumulativeScore: 128 }),
+  seat({ seatId: 2, nickname: LONG_NICKNAMES[1], cumulativeScore: 96 }),
+  seat({ seatId: 3, nickname: LONG_NICKNAMES[2], cumulativeScore: 84, connected: false }),
+  seat({ seatId: 4, nickname: LONG_NICKNAMES[3], role: "spectator", cumulativeScore: 0 }),
+];
+
+const LONG_SCORES: ScoreEntry[] = [
+  { seatId: 1, nickname: LONG_NICKNAMES[0], roundScore: 32, cumulativeScore: 128 },
+  { seatId: 2, nickname: LONG_NICKNAMES[1], roundScore: 21, cumulativeScore: 96 },
+  { seatId: 3, nickname: LONG_NICKNAMES[2], roundScore: 8, cumulativeScore: 84 },
+  { seatId: 4, nickname: LONG_NICKNAMES[3], roundScore: 0, cumulativeScore: 0 },
+];
+
+function longGameWire(): ServerMessage[] {
+  return [
+    playingSnapshot({
+      code: ROOM_CODE,
+      selfSeatId: 2,
+      nickname: LONG_NICKNAMES[1],
+      role: "player",
+      board: BOARD_DIGRAM,
+      deadline: FIXED_NOW + 100_000,
+      players: LONG_ROOM_PLAYERS,
+    }),
+    scoreUpdate(1, LONG_SCORES),
+  ];
+}
+
+const longLobby: Scene = {
+  entry: { mode: "create", nickname: LONG_NICKNAMES[0] },
+  greeting: [
+    lobbySnapshot({
+      code: ROOM_CODE,
+      nickname: LONG_NICKNAMES[0],
+      hostSeatId: 1,
+      players: LONG_LOBBY_PLAYERS,
+    }),
+  ],
+};
+
+const longRanked: Scene = {
+  entry: { mode: "create", nickname: LONG_NICKNAMES[1] },
+  greeting: longGameWire(),
+};
+
+/** Keep the reveal free of long finder names; this row targets the session
+ *  standings chips while the pause's reveal stays ordinary. */
+const LONG_PAUSE_REVEAL: RevealPayload = {
+  groups: REVEAL.groups.map((group) => ({
+    ...group,
+    words: group.words.map((word) => ({ ...word, foundBy: [] })),
+  })),
+};
+
+const longPause: Scene = {
+  entry: { mode: "create", nickname: LONG_NICKNAMES[0] },
+  greeting: [
+    intermissionSnapshot({
+      code: ROOM_CODE,
+      selfSeatId: 1,
+      nickname: LONG_NICKNAMES[0],
+      hostSeatId: 1,
+      board: BOARD_DIGRAM,
+      reveal: LONG_PAUSE_REVEAL,
+      players: LONG_ROOM_PLAYERS,
+    }),
+    scoreUpdate(1, LONG_SCORES),
+  ],
+};
+
+const longFoundWords: Scene = {
+  entry: { mode: "create", nickname: LONG_NICKNAMES[1] },
+  greeting: [...longGameWire(), wordAccepted(LONG_WORDS[0], 42), wordAccepted(LONG_WORDS[1], 58)],
+};
+
+function longChipScenarios(
+  id: string,
+  scene: Scene,
+  ready: (page: Page) => Promise<void>
+): readonly ScreenshotScenario[] {
+  return ([100, 200] as const).map((textScale) => ({
+    id: `${id}-${textScale}`,
+    scene,
+    skins: SKINS,
+    viewports: LONG_CHIP_VIEWPORTS,
+    textScale,
+    ready,
+  }));
+}
+
+/** Four long-content chip surfaces × 100%/200% text, each captured at 360
+ *  and 320 px in both skins. */
+export const LONG_CHIP_SCENARIOS: readonly ScreenshotScenario[] = [
+  ...longChipScenarios("targeted-long-lobby", longLobby, async (page) => {
+    await expect(page.locator("#players .chip")).toHaveCount(4);
+    await expect(page.locator("#players .away")).toHaveText(COPY.lobby.away);
+  }),
+  ...longChipScenarios("targeted-long-ranked", longRanked, async (page) => {
+    await expect(page.locator("#players .chip")).toHaveCount(4);
+    await expect(page.locator("#players .badge.host")).toHaveText(COPY.lobby.host);
+    await expect(page.locator("#players .badge.spec")).toHaveText(COPY.game.spectator);
+    await expect(page.locator("#players .away")).toHaveText(COPY.lobby.away);
+  }),
+  ...longChipScenarios("targeted-long-pause", longPause, async (page) => {
+    await expect(page.locator("#players .chip")).toHaveCount(4);
+    await expect(page.locator("#players .badge.host")).toHaveText(COPY.lobby.host);
+    await expect(page.locator("#players .badge.spec")).toHaveText(COPY.game.spectator);
+    await expect(page.locator("#players .away")).toHaveText(COPY.lobby.away);
+  }),
+  ...longChipScenarios("targeted-long-found-words", longFoundWords, async (page) => {
+    await expect(page.locator("#found .chip.find")).toHaveCount(2);
+    await expect(page.locator("#found .chip.find .word")).toHaveText([...LONG_WORDS]);
+  }),
+];
+
 const lowTimer: ScreenshotScenario = {
   id: "targeted-low-timer",
   scene: {
@@ -640,7 +784,8 @@ export const OUTCOME_SCENARIOS: readonly ScreenshotScenario[] = [
   connectionLost,
 ];
 
-/** 12 targeted states × 2 skins × 360 = 24. */
+/** 12 targeted states × 2 skins × 360 plus the 8 long-content rows × 2
+ *  viewports × 2 skins = 56. */
 export const TARGETED_SCENARIOS: readonly ScreenshotScenario[] = [
   overflowChip,
   lowTimer,
@@ -654,6 +799,7 @@ export const TARGETED_SCENARIOS: readonly ScreenshotScenario[] = [
   createLocalError,
   joinDeepLink,
   lobbyGuest,
+  ...LONG_CHIP_SCENARIOS,
 ];
 
 export const ALL_SCENARIOS: readonly ScreenshotScenario[] = [
