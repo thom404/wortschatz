@@ -269,3 +269,8 @@ pinch-zoom`: one-finger drag stays exclusive to word formation while pinch
     hover title. The playable group describes itself with visually hidden
     keyboard instructions; selection adds `aria-pressed` and an inset
     non-colour cue beside the accent fill without changing the shared layout.
+33. **Focus ring width and footprint (#368).** The focus outline width is the
+    named `--focus-ring-spread` token (`3px`); every focus rule uses it with
+    `outline-offset: 0`, so the ring fits the 6 px rhythm without extending
+    into board grid gaps. `--glow` stays halo-only and `--focus-ring` stays
+    opaque.
